@@ -69,22 +69,30 @@ async function painel(selecionado='',aviso=''){
  const sessao=token;
  const atual=()=>sessao===token&&perfil==='admin'&&location.hash==='#cliente';
  const clientes=await gerir('clientes');
- const c=clientes.find(x=>x.conta===selecionado)||clientes[0];
+ const c=clientes.find(x=>x.conta===selecionado||x.email===selecionado)||clientes[0];
  const cliente=c?.conta;
  const info=c?await gerir('consultar',{cliente}):null;
  if(!atual())return;
  const bloco=(titulo,corpo,aberto=false)=>'<details '+(aberto?'open':'')+'><summary>'+titulo+'</summary>'+corpo+'</details>';
  const opcoes=clientes.map(x=>'<option value="'+esc(x.conta)+'" '+(x===c?'selected':'')+'>'+esc(x.nome)+(x.ativo?'':' · suspenso')+'</option>').join('');
- const cadastro='<form id="cad"><p>Use o e-mail de uma conta já confirmada em Autenticação → Usuários no Supabase. Repetir o e-mail atualiza o nome.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail confirmado<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
+ const cadastro='<form id="cad"><p>Informe o e-mail do cliente. Endereços novos receberão um convite. Para atualizar uma marca, repita o e-mail cadastrado.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail do cliente<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
  app.innerHTML='<section class="card" style="overflow-wrap:anywhere"><div class="bar"><strong>✳ &nbsp; GESTÃO PRIVADA</strong><button class="alt" id="exit">Sair</button></div><h1>Meus clientes</h1><p>'+clientes.filter(x=>x.ativo).length+' com acesso ativo · '+clientes.filter(x=>!x.ativo).length+' com acesso suspenso</p><p role="status" id="msg"></p>'+bloco('Cadastrar ou atualizar cliente',cadastro,!c)+(c?'<label>Selecionar cliente<select id="escolha">'+opcoes+'</select></label><div id="ficha"></div>':'<p>Cadastre o primeiro cliente para gerenciar projetos, contratos e pagamentos.</p>')+'</section>';
  $('exit').onclick=()=>{if(!busy)sair()};notify(aviso);
  const refazer=async (id,texto)=>{if(!atual())return;try{await painel(id,texto);scrollTo(0,0)}catch(e){sair();notify('Entre novamente para conferir o resultado.')}};
  const enviar=(id,fn)=>{$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));run(()=>fn(d))}};
  enviar('cad',async d=>{
   if(!d.nome.trim())return notify('Informe o nome da marca.');
-  if(!confirm('Salvar o cadastro de '+d.email+'? Novos clientes terão acesso ao próprio espaço.'))return;
-  try{await gerir('cadastrar',d)}catch(e){return notify('Cadastro não confirmado. Confira se a conta existe e está confirmada no Supabase. A administradora não pode ser cadastrada como cliente.')}
-  await refazer(clientes.find(x=>x.email===d.email.toLowerCase())?.conta,'Cliente salvo. Selecione a marca para abrir a ficha.')
+  const mail=d.email.trim().toLowerCase(),marca=d.nome.trim();
+  if(!confirm('Salvar '+marca+' com o e-mail '+mail+'? Se for uma conta nova, enviaremos um convite para esse endereço.'))return;
+  const vincular=()=>api('/rest/v1/rpc/ellen_vincular',{mail,marca});
+  let estado=await vincular(),convidado=false;
+  if(estado==='novo'){
+   try{await api('/functions/v1/convidar-cliente',{email:mail});convidado=true;estado=await vincular()}
+   catch(e){return notify(convidado?'Convite enviado. Salve o mesmo e-mail novamente para concluir o cadastro.':'Não foi possível confirmar o convite. Confira o endereço e tente salvar novamente.')}
+  }
+  if(estado==='titular')return notify('Sua conta de gestão não pode ser usada como cliente.');
+  if(!['salvo','pendente'].includes(estado))return notify('Confira o nome e o e-mail do cliente.');
+  await refazer(mail,convidado?'Convite enviado para '+mail+'. O acesso depende da confirmação do e-mail.':estado==='pendente'?'Cadastro salvo. Falta confirmar o e-mail.':'Cadastro salvo.')
  });
  if(!c)return;
  $('escolha').onchange=e=>{if(busy){e.target.value=cliente;return}run(()=>refazer(e.target.value,''))};
