@@ -39,13 +39,76 @@ function login(){
  $('reset').onclick=login;notify('Confira seu e-mail.');return}
  const auth=await api('/auth/v1/verify',{email,token:form.elements.code.value.trim(),type:'email'});
  token=auth.access_token;
- try{const [bs,as]=await Promise.all(['briefings','aprovacoes'].map(t=>api('/rest/v1/'+t+'?select=*',null,'GET')));brief=bs[0];items=as;dashboard()}catch(err){token='';throw err}
+ await abrirConta();
  })}
+}
+
+// O banco valida a identidade em cada chamada. Nenhuma chave administrativa no navegador.
+let perfil='';
+function sair(){
+ if(token&&!demo)api('/auth/v1/logout').catch(()=>{});
+ token='';perfil='';brief=null;items=[];
+ if(location.hash==='#cliente') login();
+ scrollTo(0,0)
+}
+async function abrirConta(){
+ try{
+  perfil=await api('/rest/v1/rpc/ellen_acesso',{});
+  if(location.hash!=='#cliente')return sair();
+  if(perfil==='admin')return await painel();
+  if(perfil!=='cliente'){sair();return notify('Acesso restrito. Solicite a liberação do cadastro a Ellen.')}
+  const [bs,as]=await Promise.all(['briefings','aprovacoes'].map(t=>api('/rest/v1/'+t+'?select=*',null,'GET')));
+  if(location.hash!=='#cliente')return sair();
+  brief=bs[0];items=as;dashboard()
+ }catch(e){sair();notify('Não foi possível validar as permissões da conta. Confira a configuração do painel com Ellen.')}
+}
+const gerir=(acao,dados={})=>api('/rest/v1/rpc/ellen_painel',{acao,dados});
+const reais=n=>Number(n).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+const linkSeguro=u=>/^https:\/\/[^\s]+$/i.test(u||'')?'<a style="text-decoration:underline" target="_blank" rel="noopener noreferrer" href="'+esc(u)+'">Abrir link ↗</a>':'';
+async function painel(selecionado='',aviso=''){
+ const sessao=token;
+ const atual=()=>sessao===token&&perfil==='admin'&&location.hash==='#cliente';
+ const clientes=await gerir('clientes');
+ const c=clientes.find(x=>x.conta===selecionado)||clientes[0];
+ const cliente=c?.conta;
+ const info=c?await gerir('consultar',{cliente}):null;
+ if(!atual())return;
+ const bloco=(titulo,corpo,aberto=false)=>'<details '+(aberto?'open':'')+'><summary>'+titulo+'</summary>'+corpo+'</details>';
+ const opcoes=clientes.map(x=>'<option value="'+esc(x.conta)+'" '+(x===c?'selected':'')+'>'+esc(x.nome)+(x.ativo?'':' · suspenso')+'</option>').join('');
+ const cadastro='<form id="cad"><p>Use o e-mail de uma conta já confirmada em Autenticação → Usuários no Supabase. Repetir o e-mail atualiza o nome.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail confirmado<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
+ app.innerHTML='<section class="card" style="overflow-wrap:anywhere"><div class="bar"><strong>✳ &nbsp; GESTÃO PRIVADA</strong><button class="alt" id="exit">Sair</button></div><h1>Meus clientes</h1><p>'+clientes.filter(x=>x.ativo).length+' com acesso ativo · '+clientes.filter(x=>!x.ativo).length+' com acesso suspenso</p><p role="status" id="msg"></p>'+bloco('Cadastrar ou atualizar cliente',cadastro,!c)+(c?'<label>Selecionar cliente<select id="escolha">'+opcoes+'</select></label><div id="ficha"></div>':'<p>Cadastre o primeiro cliente para gerenciar projetos, contratos e pagamentos.</p>')+'</section>';
+ $('exit').onclick=()=>{if(!busy)sair()};notify(aviso);
+ const refazer=async (id,texto)=>{if(!atual())return;try{await painel(id,texto);scrollTo(0,0)}catch(e){sair();notify('Entre novamente para conferir o resultado.')}};
+ const enviar=(id,fn)=>{$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));run(()=>fn(d))}};
+ enviar('cad',async d=>{
+  if(!d.nome.trim())return notify('Informe o nome da marca.');
+  if(!confirm('Salvar o cadastro de '+d.email+'? Novos clientes terão acesso ao próprio espaço.'))return;
+  try{await gerir('cadastrar',d)}catch(e){return notify('Cadastro não confirmado. Confira se a conta existe e está confirmada no Supabase. A administradora não pode ser cadastrada como cliente.')}
+  await refazer(clientes.find(x=>x.email===d.email.toLowerCase())?.conta,'Cliente salvo. Selecione a marca para abrir a ficha.')
+ });
+ if(!c)return;
+ $('escolha').onchange=e=>{if(busy){e.target.value=cliente;return}run(()=>refazer(e.target.value,''))};
+ const {brief:b,materiais,registros}=info;
+ const resposta=(k,label)=>b?.[k]?'<strong>'+esc(label)+'</strong><p>'+esc(b[k])+'</p>':'';
+ const ficha=b?'<article>'+Object.entries(fields).map(([k,v])=>resposta(k,v)).join('')+services.map(([s],i)=>resposta('det'+i,s)).join('')+'</article>':'<p>Nenhum briefing enviado. Os rascunhos ficam com o cliente.</p>';
+ const campoLink='<label>Link HTTPS (opcional)<input type="url" name="link" maxlength="1600" pattern="https://.+" placeholder="https://"></label>';
+ const titulo='<label>Título<input name="titulo" maxlength="180" required></label>';
+ const materiaisHTML=(c.ativo?'<form id="mat">'+titulo+'<label>Descrição<textarea maxlength="4000" name="descricao"></textarea></label>'+campoLink+'<p>Confira o acesso ao link antes de publicar. O material ficará disponível na área deste cliente.</p><button>Publicar para aprovação</button></form>':'<p>Acesso suspenso.</p>')+materiais.map(m=>'<article><strong>'+esc(m.titulo)+'</strong><p>'+esc(m.descricao)+'</p>'+linkSeguro(m.link)+'<p>'+esc(m.decisao||'Aguardando decisão')+'</p><p>'+esc(m.comentario)+'</p></article>').join('');
+ const total=t=>registros.reduce((s,r)=>s+(r.feito&&r.tipo===t?Number(r.valor):0),0);
+ const gestao='<p>Visível só para você. Saldo realizado deste cliente <strong>'+reais(total('Receita')-total('Despesa'))+'</strong></p><form id="reg"><label>Tipo<select name="tipo" id="tipo"><option>Entrega</option><option>Contrato</option><option>Receita</option><option>Despesa</option></select></label>'+titulo+'<label>Prazo ou vencimento<input type="date" name="prazo" required></label><label id="dinheiro" hidden>Valor em reais<input id="valor" type="number" name="valor" min="0.01" step="0.01" max="9999999999.99"></label>'+campoLink+'<button>Registrar</button></form>'+registros.map((r,i)=>'<article><small>'+esc(r.tipo)+' · '+esc(r.prazo.split('-').reverse().join('/'))+' · '+(r.feito?'Concluído':'Em aberto')+'</small><h3>'+esc(r.titulo)+'</h3><div class="bar">'+(r.valor?'<strong>'+reais(r.valor)+'</strong>':'')+linkSeguro(r.link)+'<button class="alt" data-estado="'+i+'">'+(r.feito?'Reabrir':r.tipo==='Receita'?'Marcar como recebido':r.tipo==='Despesa'?'Marcar como pago':'Concluir')+'</button></div></article>').join('');
+ $('ficha').innerHTML='<div class="bar"><p><strong>'+esc(c.nome)+'</strong><br>'+esc(c.email)+'</p><button id="acesso" class="alt">'+(c.ativo?'Suspender acesso':'Reativar acesso')+'</button></div>'+bloco('Briefing',ficha,true)+bloco('Aprovações · '+materiais.length,materiaisHTML)+bloco('Entregas, contratos e financeiro',gestao)+'<button id="atualizar" class="alt">Atualizar ficha</button>';
+ $('atualizar').onclick=()=>run(()=>refazer(cliente,''));
+ $('tipo').onchange=()=>{const financeiro=['Receita','Despesa'].includes($('tipo').value);$('dinheiro').hidden=!financeiro;$('valor').required=financeiro};
+ const mudar=async(acao,d,msg)=>{await gerir(acao,{...d,cliente});await refazer(cliente,msg)};
+ $('acesso').onclick=()=>{if(confirm((c.ativo?'Suspender':'Reativar')+' o acesso de '+c.email+'?'))run(()=>mudar('acesso',{ativo:!c.ativo},'Acesso atualizado.'))};
+ if(c.ativo)enviar('mat',d=>{if(confirm('Publicar para '+c.nome+' ('+c.email+')?'))return mudar('material',d,'Material disponível na área do cliente.')});
+ enviar('reg',d=>mudar('registro',d,'Registro salvo.'));
+ document.querySelectorAll('[data-estado]').forEach(el=>el.onclick=()=>{const r=registros[Number(el.dataset.estado)];run(()=>mudar('estado',{id:r.id,feito:!r.feito},'Status atualizado.'))});
 }
 function dashboard(){
  const data=brief?.respostas||{},locked=!!brief?.enviado;
  app.innerHTML=(demo?'<div class="notice">Demonstração local · Use dados fictícios</div>':'')+'<section class="card"><div class="bar"><strong>Área do cliente</strong><button class="alt" id="exit">Sair</button></div><h2>Meu briefing</h2><p>Preencha os campos com * e escolha os serviços. Compartilhe apenas links autorizados. Nunca informe senhas.</p><progress id="progress" max="100"></progress> <small id="count"></small><form id="brief"><fieldset '+(locked?'disabled':'')+'>'+Object.entries(fields).map(([k,label])=>'<label>'+label+(['marca','contato','publico','objetivo'].includes(k)?' *':'')+'<textarea name="'+k+'" maxlength="1600" '+(['marca','contato','publico','objetivo'].includes(k)?'required':'')+'>'+esc(data[k])+'</textarea></label>').join('')+'<h3>Serviços *</h3>'+services.map(([s,,q],i)=>'<label><input style="display:inline;width:auto" type="checkbox" name="s'+i+'" '+(data['s'+i]?'checked':'')+'> '+s+'</label><div id="q'+i+'"><label>'+q+' *<textarea name="det'+i+'" maxlength="1600">'+esc(data['det'+i])+'</textarea></label></div><br>').join('')+'</fieldset>'+(locked?'<strong>Briefing enviado. Para alterar, fale com Ellen.</strong>':'<div class="bar"><button type="button" class="alt" id="save">Salvar rascunho</button><button>Enviar briefing</button></div>')+'</form><p id="msg" role="status"></p><h2 id="reviews">Aprovações</h2><div id="list"></div></section>';
- $('exit').onclick=()=>{if(busy)return;if(!demo)api('/auth/v1/logout').catch(()=>{});token='';brief=null;items=[];login();scrollTo(0,0)};
+ $('exit').onclick=()=>{if(!busy)sair()};
  const f=$('brief');
  function sync(){let selected=0;services.forEach((_,i)=>{const active=f.elements['s'+i].checked;selected+=Number(active);$('q'+i).hidden=!active;f.elements['det'+i].disabled=!active;f.elements['det'+i].required=active});
  const req=[...f.querySelectorAll('[required]')];const n=Math.round(100*(req.filter(x=>x.value.trim()).length+Number(!!selected))/(req.length+1));$('progress').value=n;$('count').textContent=n+'% dos campos obrigatórios';return selected}
@@ -66,5 +129,5 @@ function dashboard(){
  a.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const comentario=a.querySelector('textarea').value.trim(),decisao=i?'Ajustes solicitados':'Aprovado';if(i&&!comentario){a.lastChild.textContent='Descreva o ajuste desejado.';return}if(!confirm('Confirmar sua decisão?'))return;run(async()=>{const row={decisao,comentario};if(!demo&&!(await api('/rest/v1/aprovacoes?id=eq.'+encodeURIComponent(it.id),row,'PATCH')).length)throw Error('Revise o status entrando novamente.');Object.assign(it,row);a.querySelector('label').remove();a.querySelector('.bar').remove();a.lastChild.textContent=decisao+(comentario?' — '+comentario:'');notify('Decisão registrada.')})})
  })
 }
-function route(){if(location.hash==='#cliente'){token?dashboard():login();scrollTo(0,0)}else home()}
+function route(){if(token)sair();if(location.hash==='#cliente'){login();scrollTo(0,0)}else home()}
 window.onhashchange=route;route()
