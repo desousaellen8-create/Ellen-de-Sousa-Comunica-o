@@ -18,6 +18,7 @@ async function api(path,body,method='POST'){
  if(token)headers.Authorization='Bearer '+token;
  if(path.startsWith('/rest'))headers.Prefer='return=representation';
  const r=await fetch(cfg.url+path,{headers,method,body:body?JSON.stringify(body):undefined,cache:'no-store',signal:AbortSignal.timeout(20000)});
+ if(r.status===429)throw Error('Aguarde um pouco antes de tentar de novo.');
  if(!r.ok)throw Error(r.status===401?'Acesso inválido ou expirado. Entre novamente.':'Não foi possível concluir. Confira os dados ou contate Ellen.');
  return r.status===204?null:r.json()
 }
@@ -26,21 +27,52 @@ function home(){
  app.innerHTML='<div class="hero"><h1>Para marcas<br>que querem ser<br>lembradas.</h1><p>Sou Ellen de Sousa. Planejo sua comunicação, produzo conteúdo e crio sites para aproximar sua marca das pessoas.</p><a class="btn" href="#servicos">Conhecer serviços ↓</a></div><section id="servicos"><h2>Como posso ajudar?</h2>'+services.map(([s,d])=>'<details><summary>'+s+'</summary><p>'+d+'</p></details>').join('')+'<p>Orçamentos personalizados sob consulta. Pagamento por Pix ou cartão.</p>'+(/^55\d{10,11}$/.test(cfg.whatsapp)?'<a class="btn" href="https://wa.me/'+cfg.whatsapp+'">Solicitar orçamento ↗</a>':'')+'</section>';
  if(location.hash==='#servicos')$('servicos').scrollIntoView();else scrollTo(0,0)
 }
-function login(){
- app.innerHTML='<section class="card login"><h1>Área do cliente</h1>'+(demo?'<p>Demonstração com dados fictícios. As respostas ficam apenas na memória desta aba até sair ou recarregar. Não use dados reais.</p><button id="enter">Explorar como cliente</button>':!ready?'<p>O acesso privado ainda não foi configurado.</p>':'<p>Use o e-mail cadastrado por Ellen para receber um código de acesso.</p><form id="auth"><label>E-mail<input name="email" type="email" autocomplete="email" required></label><button>Receber código</button></form>')+'<p role="status" id="msg"></p></section>';
+function login(modo='entrar',endereco=''){
+ if(demo||!ready)return loginAnterior();
+ const normal=modo==='entrar', definir=modo==='senha', validar=modo==='codigo';
+ const titulo=normal?'Área do cliente':definir?'Defina sua senha':validar?'Confirme seu e-mail':'Criar ou recuperar senha';
+ const dica=normal?'Entre com seu e-mail cadastrado e sua senha.':definir?'Use pelo menos 12 caracteres e escolha uma senha exclusiva para este site.':validar?'Se o e-mail estiver cadastrado, digite o código recebido. Confira também o spam.':'Enviaremos um código para confirmar sua identidade. Nos próximos acessos, basta usar sua senha.';
+ const acao=normal?'Entrar':definir?'Salvar senha e entrar':validar?'Confirmar código':'Receber código';
+ app.innerHTML='<section class="card login"><h1>'+titulo+'</h1><p>'+dica+'</p><form id="auth" method="post"><label>E-mail<input name="email" type="email" autocomplete="username" required '+(definir||validar?'readonly':'')+'></label>'+
+ (normal?'<label>Senha<input name="password" type="password" autocomplete="current-password" required></label>':'')+
+ (validar?'<label>Código do e-mail<input name="code" inputmode="numeric" autocomplete="one-time-code" required></label>':'')+
+ (definir?'<label>Nova senha<input type="password" name="password" minlength="12" autocomplete="new-password" required></label><label>Confirme a senha<input type="password" name="repeat" minlength="12" autocomplete="new-password" required></label>':'')+
+ '<button style="width:100%">'+acao+'</button></form><p role="status" id="msg"></p><button class="alt" style="width:100%" id="trocar">'+(normal?'Criar ou recuperar senha':'Voltar ao login')+'</button></section>';
+ const f=$('auth'); f.elements.email.value=endereco;
+ $('trocar').onclick=()=>{if(busy)return;if(token)return sair();login(normal?'recuperar':'entrar',f.elements.email.value.trim())};
+ f.onsubmit=e=>{e.preventDefault();run(async()=>{
+ const email=f.elements.email.value.trim(),password=f.elements.password?.value;
+ if(definir&&password!==f.elements.repeat.value)return notify('As senhas não coincidem. Confira os dois campos.');
+ if(definir&&password.trim().length<12)return notify('Use pelo menos 12 caracteres sem contar espaços nas pontas.');
+ try{
+ if(modo==='recuperar'){
+  await api('/auth/v1/otp',{email,create_user:false});
+  if(f.isConnected)login('codigo',email);return
+ }
+ if(definir){
+  if(!token)return login();
+  await api('/auth/v1/user',{password},'PUT');
+  if(!f.isConnected)return;
+  f.reset();notify('Senha salva. Abrindo sua conta…');return await abrirConta()
+ }
+ const auth=normal?await api('/auth/v1/token?grant_type=password',{email,password}):await api('/auth/v1/verify',{email,token:f.elements.code.value.trim(),type:'email'});
+ if(!f.isConnected)return;
+ if(!auth?.access_token)throw Error('Sessão indisponível.');
+ token=auth.access_token;f.reset();
+ if(normal)return await abrirConta();
+ return login('senha',email)
+ }catch(err){
+ if(!f.isConnected)return;
+ if(err instanceof TypeError||err.name==='TimeoutError')return notify('Confira sua conexão e tente novamente.');
+ if(err.message.includes('Aguarde um pouco'))return notify(err.message);
+ notify(normal?'Confira o e-mail e a senha. No primeiro acesso, escolha Criar ou recuperar senha.':validar?'Código inválido ou expirado. Confira o código ou solicite outro.':definir?'Não foi possível salvar. Tente uma senha diferente ou volte ao login para pedir outro código.':'Não foi possível solicitar o código. Confira o convite e tente novamente em instantes.')
+ }
+ })}
+}
+function loginAnterior(){
+ app.innerHTML='<section class="card login"><h1>Área do cliente</h1>'+(demo?'<p>Demonstração com dados fictícios. As respostas ficam apenas na memória desta aba até sair ou recarregar. Não use dados reais.</p><button id="enter">Explorar como cliente</button>':'<p>O acesso privado ainda não foi configurado.</p>')+'<p role="status" id="msg"></p></section>';
  if(demo){$('enter').onclick=()=>{token='demo';items=[{id:'1',titulo:'Post de apresentação',descricao:'Texto para revisão — Conheça a coleção de verão da nossa loja.'}];dashboard()};return}
  if(!ready)return;
- const form=$('auth');form.onsubmit=e=>{e.preventDefault();run(async()=>{
- const email=form.elements.email.value.trim();
- if(!form.elements.code){
- await api('/auth/v1/otp',{email,create_user:false});
- form.elements.email.readOnly=true;form.querySelector('button').remove();
- form.insertAdjacentHTML('beforeend','<label>Código do e-mail<input name="code" required inputmode="numeric" autocomplete="one-time-code"></label><button>Entrar</button> <button class="alt" type="button" id="reset">Recomeçar</button>');
- $('reset').onclick=login;notify('Confira seu e-mail.');return}
- const auth=await api('/auth/v1/verify',{email,token:form.elements.code.value.trim(),type:'email'});
- token=auth.access_token;
- await abrirConta();
- })}
 }
 
 // O banco valida a identidade em cada chamada. Nenhuma chave administrativa no navegador.
