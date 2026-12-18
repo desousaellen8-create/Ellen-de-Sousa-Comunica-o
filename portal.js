@@ -304,6 +304,7 @@ function loginAnterior(){
 // O banco valida a identidade em cada chamada. Nenhuma chave administrativa no navegador.
 let perfil='';
 function sair(){
+ $('painelEmail')?.remove();
  $('oficina')?.remove();$('financeiro')?.remove();
  if(token&&!demo)api('/auth/v1/logout').catch(()=>{});
  token='';perfil='';brief=null;items=[];
@@ -337,6 +338,7 @@ async function painel(selecionado='',aviso=''){
  const cadastro='<form id="cad"><p>Informe o e-mail do cliente. Endereços novos receberão um convite. Para atualizar uma marca, repita o e-mail cadastrado.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail do cliente<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
  app.innerHTML='<section class="card" style="overflow-wrap:anywhere"><div class="bar"><strong>✳ &nbsp; GESTÃO PRIVADA</strong><button class="alt" id="exit">Sair</button></div><h1>Meus clientes</h1><p>'+clientes.filter(x=>x.ativo).length+' com acesso ativo · '+clientes.filter(x=>!x.ativo).length+' com acesso suspenso</p><p role="status" id="msg"></p>'+bloco('Cadastrar ou atualizar cliente',cadastro,!c)+(c?'<label>Selecionar cliente<select id="escolha">'+opcoes+'</select></label><div id="ficha"></div>':'<p>Cadastre o primeiro cliente para gerenciar projetos, contratos e pagamentos.</p>')+'</section>';
  $('exit').onclick=()=>{if(!busy)sair()};notify(aviso); botaoFin(clientes);
+ const mailBtn=document.createElement('button');mailBtn.id='emailsE';mailBtn.textContent='E-mails';mailBtn.onclick=painelEmail;$('exit').before(mailBtn);
  for(const [id,t] of [['planilha','Planilha financeira'],['orcamentos','Orçamentos em PDF']]){
  const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=()=>oficina(clientes,id);$('exit').before(b)
  }
@@ -367,6 +369,7 @@ async function painel(selecionado='',aviso=''){
  const total=t=>registros.reduce((s,r)=>s+(r.feito&&r.tipo===t?Number(r.valor):0),0);
  const gestao='<p>Visível só para você. Use a aba Financeiro para lançar receitas e despesas.</p><form id="reg"><label>Tipo<select name="tipo" id="tipo"><option>Entrega</option><option>Contrato</option></select></label>'+titulo+'<label>Prazo ou vencimento<input type="date" name="prazo" required></label><label id="dinheiro" hidden>Valor em reais<input id="valor" type="number" name="valor" min="0.01" step="0.01" max="9999999999.99"></label>'+campoLink+'<button>Registrar</button></form>'+registros.map((r,i)=>'<article><small>'+esc(r.tipo)+' · '+esc(r.prazo.split('-').reverse().join('/'))+' · '+(r.feito?'Concluído':'Em aberto')+'</small><h3>'+esc(r.titulo)+'</h3><div class="bar">'+(r.valor?'<strong>'+reais(r.valor)+'</strong>':'')+linkSeguro(r.link)+'<button class="alt" data-estado="'+i+'">'+(r.feito?'Reabrir':r.tipo==='Receita'?'Marcar como recebido':r.tipo==='Despesa'?'Marcar como pago':'Concluir')+'</button></div></article>').join('');
  $('ficha').innerHTML='<div class="bar"><p><strong>'+esc(c.nome)+'</strong><br>'+esc(c.email)+'</p><button id="acesso" class="alt">'+(c.ativo?'Suspender acesso':'Reativar acesso')+'</button></div>'+bloco('Briefing',ficha,true)+bloco('Aprovações · '+materiais.length,materiaisHTML)+bloco('Entregas e contratos',gestao)+'<button id="atualizar" class="alt">Atualizar ficha</button>';
+ if(c.ativo&&!b)solicitarBrief(c);
  $('atualizar').onclick=()=>run(()=>refazer(cliente,''));
  $('tipo').onchange=()=>{const financeiro=['Receita','Despesa'].includes($('tipo').value);$('dinheiro').hidden=!financeiro;$('valor').required=financeiro};
  const mudar=async(acao,d,msg)=>{await gerir(acao,{...d,cliente});await refazer(cliente,msg)};
@@ -808,7 +811,7 @@ async function oficina(clientes,aba){
  <details><summary>Políticas incluídas no PDF</summary><div id="politicasFixas" class="bloqueado"></div></details>
  <button style="margin-top:16px">Visualizar proposta →</button></form></div>
  <div id="preQ" hidden><div class="grupoQ"><h2>Prévia da proposta</h2><button id="zoomQ" class="alt">Ampliar</button></div>
- <p id="sumQ"></p><div id="paginas"></div>
+ <p id="sumQ"></p><div id="envioE" hidden><label>E-mail para envio da proposta<input type="email" id="destinatarioE" maxlength="254" required placeholder="cliente@exemplo.com"></label><button type="button" id="mandaE">Enviar orçamento em PDF</button></div><p id="avisoPropostaE">Salve a proposta para liberar o envio por e-mail.</p><div id="paginas"></div>
  <div class="grupoQ" id="barraQ"><button class="alt" id="voltaQ">Voltar</button><button class="alt" id="baixarQ">Baixar PDF</button><button id="salvaQ">Salvar e baixar PDF</button></div></div>`;
  const f=$('formQ'),it=$('itensQ'),ex=n=>f.elements[n],modo=ex('modoQ'),pct=ex('sinal'),count=ex('quantas'),partes=$('parcelas');
  const modoBase=Number(pct.value)>0&&Number(pct.value)<100?'Sinal e saldo':'À vista';
@@ -933,13 +936,15 @@ async function oficina(clientes,aba){
  $('paginas').innerHTML=doc.folhas.map((pg,i)=>'<small>Página '+(i+1)+' de '+doc.folhas.length+'</small><svg class="folha" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 595 842" font-family="Times New Roman,serif" font-size="12">'+pg+'</svg>').join('');
  $('sumQ').textContent=q.nome+' · '+reais(q.total/100)+' · Válida até '+brData(q.validade);
  $('salvaQ').hidden=antiga;
+ $('envioE').hidden=!antiga;$('avisoPropostaE').hidden=antiga;
+ if(antiga)envioProposta(q,doc,clientes,msg);
  const baixar=()=>{if(ok())salvarArquivo(doc.blob,'Proposta-'+q.id+'.pdf')};
  $('baixarQ').onclick=baixar;
  $('salvaQ').onclick=async()=>{
  if(!ok()||gravando||d.propostas.some(a=>a.id===q.id))return;
  const propostas=[q,...d.propostas];
  if(!await salvar({...d,propostas})||!ok())return;
- d.propostas=propostas;hist();$('salvaQ').hidden=true;msg('Proposta salva.');baixar()
+ d.propostas=propostas;hist();$('salvaQ').hidden=true;$('envioE').hidden=false;$('avisoPropostaE').hidden=true;envioProposta(q,doc,clientes,msg);msg('Proposta salva. Confira o destinatário antes de enviar.');baixar()
  };
  $('voltaQ').textContent=antiga?'Voltar ao histórico':'Revisar proposta';
  $('voltaQ').onclick=()=>{$('paginas').replaceChildren();$('preQ').hidden=true;$('edQ').hidden=false;msg('')};
@@ -955,4 +960,56 @@ async function oficina(clientes,aba){
  q.id=crypto.randomUUID().slice(0,8).toUpperCase();mostrar(q,false)
  };
  hist();inserir();calcular()
+}
+
+const emailRPC=(acao,dados={})=>api('/rest/v1/rpc/ellen_emails',{acao,dados});
+const recadoEmail=r=>({agendado:'Envio agendado. Consulte E-mails para acompanhar.',duplicado:'Já existe um envio para hoje. Consulte E-mails.',indisponivel:'Confira o acesso do cliente e se o briefing já foi enviado.',inativo:'Abra E-mails e ative os envios primeiro.',expirado:'Proposta vencida ou indisponível. Crie uma nova cópia.',invalido:'Confira o e-mail e o tamanho do PDF.'})[r]||'Confira o histórico em E-mails.';
+async function painelEmail(){
+ if(perfil!=='admin'||$('painelEmail'))return;
+ const d=document.createElement('dialog');d.id='painelEmail';
+ d.innerHTML=`<style>#painelEmail{width:min(750px,96%);padding:24px;border:none;border-radius:16px;background:#fffaf5;color:#302124;overflow-wrap:anywhere}#painelEmail::backdrop{background:#31171b99}#painelEmail button{margin:4px;padding:10px 16px;font-size:14px}#painelEmail li{padding:7px 0}#painelEmail h2{margin:8px 0;font-size:32px}</style><div class="bar"><h2>E-mails</h2><button class="alt" id="fimE">Voltar</button></div>
+ <p id="statusE" role="status">Consultando…</p><div id="ctrlE" hidden>
+ <strong id="ativoE"></strong><p>Ao ativar, novos pagamentos de clientes e materiais publicados geram avisos. Cobranças abertas, inclusive as já cadastradas, geram lembretes 3 dias antes e 1 dia depois do vencimento. A verificação começa às 9h de Fortaleza.</p><p>Orçamentos e briefings exigem confirmação individual. A fila é verificada a cada 5 minutos.</p>
+ <button id="testeE">Testar conexão com Gmail</button><button id="ligaE" disabled>Ativar envios</button><button id="paraE" class="alt">Pausar envios</button>
+ <h3>Últimos envios</h3><button class="alt" id="lerE">Atualizar</button><p>Enviado indica aceite pelo servidor. Se aparecer “Verificar”, confira a pasta Enviados antes de repetir.</p><div id="listaE"></div></div>`;
+ document.body.append(d);d.onclose=()=>d.remove();d.showModal();
+ $('fimE').onclick=()=>d.close();
+ const status=$('statusE'),atual=()=>d.open&&perfil==='admin';
+ const dizer=t=>{status.textContent=t;d.scrollTop=0};
+ const tarefa=async fn=>{if(d.dataset.busy)return;d.dataset.busy='1';try{await fn()}catch{dizer('Não foi possível concluir. Atualize o histórico ou entre novamente.')}finally{delete d.dataset.busy}};
+ async function ler(){
+ const r=await emailRPC('status');if(!atual())return;
+ $('ctrlE').hidden=false;$('ativoE').textContent=r.ativo?'Envios ativos':'Envios pausados';$('ligaE').hidden=r.ativo;$('paraE').hidden=!r.ativo;
+ const tipos={orcamento:'Orçamento',briefing:'Briefing',pagamento:'Pagamento',lembrete:'Lembrete',atraso:'Em atraso',material:'Aprovação'};
+ $('listaE').innerHTML=r.lista.map(x=>'<p><b>'+esc(tipos[x.tipo])+' · '+esc(x.estado)+'</b><br>'+esc(x.email)+' · '+new Date(x.criado).toLocaleString('pt-BR',{timeZone:'America/Fortaleza'})+'</p>').join('')||'<p>Nenhum envio registrado.</p>';dizer('')
+ }
+ $('testeE').onclick=()=>tarefa(async()=>{
+ $('ligaE').disabled=true;dizer('Verificando o Gmail sem enviar mensagens…');
+ const r=await api('/functions/v1/avisos-ellen',{teste:true});if(!atual())return;
+ $('ligaE').disabled=r.estado!=='pronto';
+ dizer(r.estado==='pronto'?'Conexão confirmada. O teste é válido por 10 minutos.':r.estado==='sem_senha'?'No Supabase, salve a senha de app do Gmail em Edge Functions > Secrets, com o nome ELLEN_GMAIL_APP.':'Falha na conexão. Confira a senha de app do Gmail e teste novamente.')
+ });
+ $('ligaE').onclick=()=>tarefa(async()=>{if(confirm('Ativar e-mails automáticos para pagamentos, materiais e cobranças dos clientes ativos?')){const r=await emailRPC('ativar');if(atual()){await ler();if(r!=='ativo')dizer('Faça um novo teste de conexão.')}}});
+ $('paraE').onclick=()=>tarefa(async()=>{if(confirm('Pausar os avisos e cancelar mensagens ainda pendentes?')){await emailRPC('pausar');if(atual())await ler()}});
+ $('lerE').onclick=()=>tarefa(ler);await tarefa(ler)
+}
+function solicitarBrief(c){
+ const b=document.createElement('button');b.className='alt';b.textContent='Solicitar briefing por e-mail';
+ $('ficha').prepend(b);b.onclick=()=>{if(confirm('Enviar o pedido de briefing para '+c.nome+' ('+c.email+')?'))run(async()=>notify(recadoEmail(await emailRPC('briefing',{cliente:c.conta,email:c.email}))))}
+}
+function envioProposta(q,doc,clientes,msg){
+ const campo=$('destinatarioE'),b=$('mandaE'),selecionados=clientes.filter(c=>c.ativo&&c.nome.toLowerCase()===q.nome.toLowerCase());
+ campo.value=selecionados.length===1?selecionados[0].email:'';
+ b.disabled=false;
+ b.onclick=async()=>{
+ const email=campo.value.trim().toLowerCase();
+ if(!campo.reportValidity()||!confirm('Enviar a proposta '+q.id+' de '+q.nome+' ('+reais(q.total/100)+') em PDF para '+email+'?'))return;
+ b.disabled=true;
+ try{
+ const pdf=await new Promise((resolve,reject)=>{const reader=new FileReader();reader.onload=()=>resolve(reader.result.split(',')[1]);reader.onerror=reject;reader.readAsDataURL(doc.blob)});
+ if(perfil!=='admin'||!b.isConnected)return;
+ const r=await emailRPC('orcamento',{id:q.id,email,pdf});
+ msg(recadoEmail(r))
+ }catch{msg('Confira o histórico de e-mails antes de tentar novamente.')}finally{b.disabled=false}
+ }
 }
