@@ -78,6 +78,7 @@ function loginAnterior(){
 // O banco valida a identidade em cada chamada. Nenhuma chave administrativa no navegador.
 let perfil='';
 function sair(){
+ $('financeiro')?.remove();
  if(token&&!demo)api('/auth/v1/logout').catch(()=>{});
  token='';perfil='';brief=null;items=[];
  if(location.hash==='#cliente') login();
@@ -109,7 +110,7 @@ async function painel(selecionado='',aviso=''){
  const opcoes=clientes.map(x=>'<option value="'+esc(x.conta)+'" '+(x===c?'selected':'')+'>'+esc(x.nome)+(x.ativo?'':' · suspenso')+'</option>').join('');
  const cadastro='<form id="cad"><p>Informe o e-mail do cliente. Endereços novos receberão um convite. Para atualizar uma marca, repita o e-mail cadastrado.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail do cliente<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
  app.innerHTML='<section class="card" style="overflow-wrap:anywhere"><div class="bar"><strong>✳ &nbsp; GESTÃO PRIVADA</strong><button class="alt" id="exit">Sair</button></div><h1>Meus clientes</h1><p>'+clientes.filter(x=>x.ativo).length+' com acesso ativo · '+clientes.filter(x=>!x.ativo).length+' com acesso suspenso</p><p role="status" id="msg"></p>'+bloco('Cadastrar ou atualizar cliente',cadastro,!c)+(c?'<label>Selecionar cliente<select id="escolha">'+opcoes+'</select></label><div id="ficha"></div>':'<p>Cadastre o primeiro cliente para gerenciar projetos, contratos e pagamentos.</p>')+'</section>';
- $('exit').onclick=()=>{if(!busy)sair()};notify(aviso);
+ $('exit').onclick=()=>{if(!busy)sair()};notify(aviso); botaoFin(clientes);
  const refazer=async (id,texto)=>{if(!atual())return;try{await painel(id,texto);scrollTo(0,0)}catch(e){sair();notify('Entre novamente para conferir o resultado.')}};
  const enviar=(id,fn)=>{$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));run(()=>fn(d))}};
  enviar('cad',async d=>{
@@ -135,8 +136,8 @@ async function painel(selecionado='',aviso=''){
  const titulo='<label>Título<input name="titulo" maxlength="180" required></label>';
  const materiaisHTML=(c.ativo?'<form id="mat">'+titulo+'<label>Descrição<textarea maxlength="4000" name="descricao"></textarea></label>'+campoLink+'<p>Confira o acesso ao link antes de publicar. O material ficará disponível na área deste cliente.</p><button>Publicar para aprovação</button></form>':'<p>Acesso suspenso.</p>')+materiais.map(m=>'<article><strong>'+esc(m.titulo)+'</strong><p>'+esc(m.descricao)+'</p>'+linkSeguro(m.link)+'<p>'+esc(m.decisao||'Aguardando decisão')+'</p><p>'+esc(m.comentario)+'</p></article>').join('');
  const total=t=>registros.reduce((s,r)=>s+(r.feito&&r.tipo===t?Number(r.valor):0),0);
- const gestao='<p>Visível só para você. Saldo realizado deste cliente <strong>'+reais(total('Receita')-total('Despesa'))+'</strong></p><form id="reg"><label>Tipo<select name="tipo" id="tipo"><option>Entrega</option><option>Contrato</option><option>Receita</option><option>Despesa</option></select></label>'+titulo+'<label>Prazo ou vencimento<input type="date" name="prazo" required></label><label id="dinheiro" hidden>Valor em reais<input id="valor" type="number" name="valor" min="0.01" step="0.01" max="9999999999.99"></label>'+campoLink+'<button>Registrar</button></form>'+registros.map((r,i)=>'<article><small>'+esc(r.tipo)+' · '+esc(r.prazo.split('-').reverse().join('/'))+' · '+(r.feito?'Concluído':'Em aberto')+'</small><h3>'+esc(r.titulo)+'</h3><div class="bar">'+(r.valor?'<strong>'+reais(r.valor)+'</strong>':'')+linkSeguro(r.link)+'<button class="alt" data-estado="'+i+'">'+(r.feito?'Reabrir':r.tipo==='Receita'?'Marcar como recebido':r.tipo==='Despesa'?'Marcar como pago':'Concluir')+'</button></div></article>').join('');
- $('ficha').innerHTML='<div class="bar"><p><strong>'+esc(c.nome)+'</strong><br>'+esc(c.email)+'</p><button id="acesso" class="alt">'+(c.ativo?'Suspender acesso':'Reativar acesso')+'</button></div>'+bloco('Briefing',ficha,true)+bloco('Aprovações · '+materiais.length,materiaisHTML)+bloco('Entregas, contratos e financeiro',gestao)+'<button id="atualizar" class="alt">Atualizar ficha</button>';
+ const gestao='<p>Visível só para você. Use a aba Financeiro para lançar receitas e despesas.</p><form id="reg"><label>Tipo<select name="tipo" id="tipo"><option>Entrega</option><option>Contrato</option></select></label>'+titulo+'<label>Prazo ou vencimento<input type="date" name="prazo" required></label><label id="dinheiro" hidden>Valor em reais<input id="valor" type="number" name="valor" min="0.01" step="0.01" max="9999999999.99"></label>'+campoLink+'<button>Registrar</button></form>'+registros.map((r,i)=>'<article><small>'+esc(r.tipo)+' · '+esc(r.prazo.split('-').reverse().join('/'))+' · '+(r.feito?'Concluído':'Em aberto')+'</small><h3>'+esc(r.titulo)+'</h3><div class="bar">'+(r.valor?'<strong>'+reais(r.valor)+'</strong>':'')+linkSeguro(r.link)+'<button class="alt" data-estado="'+i+'">'+(r.feito?'Reabrir':r.tipo==='Receita'?'Marcar como recebido':r.tipo==='Despesa'?'Marcar como pago':'Concluir')+'</button></div></article>').join('');
+ $('ficha').innerHTML='<div class="bar"><p><strong>'+esc(c.nome)+'</strong><br>'+esc(c.email)+'</p><button id="acesso" class="alt">'+(c.ativo?'Suspender acesso':'Reativar acesso')+'</button></div>'+bloco('Briefing',ficha,true)+bloco('Aprovações · '+materiais.length,materiaisHTML)+bloco('Entregas e contratos',gestao)+'<button id="atualizar" class="alt">Atualizar ficha</button>';
  $('atualizar').onclick=()=>run(()=>refazer(cliente,''));
  $('tipo').onchange=()=>{const financeiro=['Receita','Despesa'].includes($('tipo').value);$('dinheiro').hidden=!financeiro;$('valor').required=financeiro};
  const mudar=async(acao,d,msg)=>{await gerir(acao,{...d,cliente});await refazer(cliente,msg)};
@@ -149,6 +150,7 @@ function dashboard(){
  const data=brief?.respostas||{},locked=!!brief?.enviado;
  app.innerHTML=(demo?'<div class="notice">Demonstração local · Use dados fictícios</div>':'')+'<section class="card"><div class="bar"><strong>Área do cliente</strong><button class="alt" id="exit">Sair</button></div><h2>Meu briefing</h2><p>Preencha os campos com * e escolha os serviços. Compartilhe apenas links autorizados. Nunca informe senhas.</p><progress id="progress" max="100"></progress> <small id="count"></small><form id="brief"><fieldset '+(locked?'disabled':'')+'>'+Object.entries(fields).map(([k,label])=>'<label>'+label+(['marca','contato','publico','objetivo'].includes(k)?' *':'')+'<textarea name="'+k+'" maxlength="1600" '+(['marca','contato','publico','objetivo'].includes(k)?'required':'')+'>'+esc(data[k])+'</textarea></label>').join('')+'<h3>Serviços *</h3>'+services.map(([s,,q],i)=>'<label><input style="display:inline;width:auto" type="checkbox" name="s'+i+'" '+(data['s'+i]?'checked':'')+'> '+s+'</label><div id="q'+i+'"><label>'+q+' *<textarea name="det'+i+'" maxlength="1600">'+esc(data['det'+i])+'</textarea></label></div><br>').join('')+'</fieldset>'+(locked?'<strong>Briefing enviado. Para alterar, fale com Ellen.</strong>':'<div class="bar"><button type="button" class="alt" id="save">Salvar rascunho</button><button>Enviar briefing</button></div>')+'</form><p id="msg" role="status"></p><h2 id="reviews">Aprovações</h2><div id="list"></div></section>';
  $('exit').onclick=()=>{if(!busy)sair()};
+ if(!demo)botaoFin(null);
  const f=$('brief');
  function sync(){let selected=0;services.forEach((_,i)=>{const active=f.elements['s'+i].checked;selected+=Number(active);$('q'+i).hidden=!active;f.elements['det'+i].disabled=!active;f.elements['det'+i].required=active});
  const req=[...f.querySelectorAll('[required]')];const n=Math.round(100*(req.filter(x=>x.value.trim()).length+Number(!!selected))/(req.length+1));$('progress').value=n;$('count').textContent=n+'% dos campos obrigatórios';return selected}
@@ -169,5 +171,162 @@ function dashboard(){
  a.querySelectorAll('button').forEach((b,i)=>b.onclick=()=>{const comentario=a.querySelector('textarea').value.trim(),decisao=i?'Ajustes solicitados':'Aprovado';if(i&&!comentario){a.lastChild.textContent='Descreva o ajuste desejado.';return}if(!confirm('Confirmar sua decisão?'))return;run(async()=>{const row={decisao,comentario};if(!demo&&!(await api('/rest/v1/aprovacoes?id=eq.'+encodeURIComponent(it.id),row,'PATCH')).length)throw Error('Revise o status entrando novamente.');Object.assign(it,row);a.querySelector('label').remove();a.querySelector('.bar').remove();a.lastChild.textContent=decisao+(comentario?' — '+comentario:'');notify('Decisão registrada.')})})
  })
 }
-function route(){if(token)sair();if(location.hash==='#cliente'){login();scrollTo(0,0)}else home()}
+function route(){$('financeiro')?.remove();if(token)sair();if(location.hash==='#cliente'){login();scrollTo(0,0)}else home()}
 window.onhashchange=route;route()
+
+
+// Os valores financeiros são inteiros em centavos. O banco aplica o perfil em cada operação.
+function botaoFin(clientes){
+ const abrir=document.createElement('button');
+ abrir.textContent=clientes?'Financeiro':'Meus pagamentos';
+ abrir.className='alt';abrir.id='irFin';
+ $('exit').before(abrir);
+ abrir.onclick=()=>{if(!busy&&!$('financeiro')) financeiro(clientes)};
+}
+function financeiro(clientes){
+ const admin=!!clientes,sessao=token, moeda=n=>reais(n/100), data=s=>s.slice(0,10).split('-').reverse().join('/');
+ const rpc=(acao,dados={})=>api('/rest/v1/rpc/ellen_financeiro',{acao,dados});
+ const dlg=document.createElement('dialog');dlg.id='financeiro';dlg.setAttribute('aria-label','Financeiro');
+ dlg.innerHTML=`<style>
+ #financeiro{width:min(1050px,96%);height:92dvh;max-height:96dvh;overflow:auto;border:0;border-radius:20px;color:#302124;background:#fffcf8;padding:0;overflow-wrap:anywhere}
+ #financeiro::backdrop{background:#281014ae}#financeiro .cab{position:sticky;top:0;background:#861b2a;color:white;padding:16px 4%;z-index:2}
+ #financeiro .cab button{background:white;color:#861b2a}#financeiro .miolo{padding:0 4% 36px}
+ #financeiro button{padding:9px 15px;font-size:14px}#financeiro .grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,185px),1fr));gap:12px;align-items:end}
+ #financeiro .nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,190px),1fr));gap:10px;margin:20px 0}
+ #financeiro .num{padding:16px;border-radius:14px;background:#f4e9df}#financeiro .num b{font-size:21px;display:block;color:#721827}
+ #financeiro .num:last-child{background:#302124;color:white}#financeiro .num:last-child b,#financeiro .num:last-child small{color:white}
+ #financeiro .num small{font-size:13px}#financeiro summary{font-size:17px;letter-spacing:-.02em}
+ #financeiro details{padding:16px 0}#financeiro .line{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between}
+ #financeiro .badge{color:#861b2a;background:#f9e5e5;padding:4px 10px;font-size:13px;border-radius:15px}#financeiro .pago{background:#dcefe5;color:#205638}
+ #financeiro form{background:#f7f0e9;padding:18px;border-radius:12px;margin:12px 0}#financeiro input,#financeiro select{min-width:0;max-width:100%;margin:4px 0 8px}
+ #financeiro .miolo label{font-size:14px}#financeiro .mov{padding:14px 0;border-bottom:1px dotted #cebfb6}#financeiro h2{margin:18px 0}
+ #financeiro .link{background:none;color:#861b2a;text-decoration:underline;padding:6px}#finAviso{margin:0;font-size:14px}#finAviso:not(:empty){padding-top:7px}
+ @media(max-width:530px){#financeiro .nums{grid-template-columns:1fr 1fr}#financeiro .num{padding:10px}#financeiro .num b{font-size:16px}}
+ </style>
+ <div class="cab"><div class="line"><strong>✳ &nbsp; ${admin?'Financeiro':'Meus pagamentos'}</strong><button id="fecharFin">Voltar</button></div><div role="status" id="finAviso"></div></div>
+ <div class="miolo"><div id="finTela"></div></div>`;
+ document.body.append(dlg);dlg.showModal();
+ let linhas=[],hoje,mes='',filtro='',estado='',ocupado=false,aberta='';
+ const avisar=t=>dlg.querySelector('#finAviso').textContent=t;
+ const fechar=()=>{if(!ocupado){dlg.close();dlg.remove()}};
+ $('fecharFin').onclick=fechar;dlg.oncancel=e=>{e.preventDefault();fechar()};
+ const valido=()=>dlg.isConnected&&sessao===token;
+ async function agir(fn){
+  if(ocupado||!valido())return;
+  ocupado=true;avisar('Aguarde…');
+  try{await fn()}catch(e){if(valido())avisar(e.local||'Não foi possível confirmar. Atualize a lista antes de tentar de novo ou entre novamente.')}
+  finally{ocupado=false}
+ }
+ const falha=local=>{throw {local}};
+ const valor=s=>Math.round(Number(s)*100);
+ const soma=(a,fn)=>a.reduce((v,x)=>v+fn(x),0);
+ const pago=r=>soma(r.pagamentos,p=>p.cancelado?0:p.valor);
+ const saldo=r=>r.valor-pago(r);
+ const status=r=>r.cancelado?'Cancelado':!saldo(r)?'Pago':r.prazo<hoje?'Em atraso':pago(r)?'Parcial':'Em aberto';
+ const periodo=d=>!mes||d.startsWith(mes);
+ const recibo=(r,p)=>{
+  const tag=document.createElement('div');tag.id='reciboES';
+  tag.innerHTML=`<style>@page{size:A4;margin:22mm}#reciboES{display:none}@media print{body>*:not(#reciboES){display:none!important}body{background:white!important}#reciboES{display:block;font:12pt/1.65 Georgia,serif;overflow-wrap:anywhere}#reciboES h1{font-size:30pt;color:#861b2a}#reciboES img{width:160px}}</style>
+  <img src="logo.png" alt="Ellen de Sousa"><hr><h1>Recibo de pagamento</h1>
+  <p>Recebi de <b>${esc(p.pagador||r.nome)}</b> a quantia de <b>${moeda(p.valor)}</b> em ${data(p.dia)}, por ${esc(p.meio)}, referente a <b>${esc(r.titulo)}</b>.</p>
+  <p>Vencimento em ${data(r.prazo)}. Este recibo cobre apenas o valor indicado acima.</p>
+  <p style="margin-top:40px">Ellen de Sousa · Estratégia e Comunicação<br>Fortaleza, CE</p><hr><small>Registro ${esc(p.id)}<br>Emitido em ${data(hoje)} · Este recibo não substitui nota fiscal.</small>`;
+  document.body.append(tag);dlg.close();const nome=document.title;document.title='Recibo-'+p.id.slice(0,8);
+  try{window.print()}finally{document.title=nome;tag.remove();if(valido())dlg.showModal()}
+ };
+ const baixar=(blob,nome)=>{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),30000)};
+ const opcoes=admin?clientes.map(c=>'<option value="'+esc(c.conta)+'">'+esc(c.nome)+' · '+esc(c.email)+'</option>').join(''):'';
+ const select=(a)=>a.map(s=>'<option>'+esc(s)+'</option>').join('');
+ const dinheiro='type="number" inputmode="decimal" step="0.01" min="0.01" required';
+ async function atualizar(msg=''){
+  const info=await rpc('listar');if(!valido())return;
+  hoje=info.hoje;linhas=info.linhas;desenhar();avisar(msg)
+ }
+ async function mudar(acao,dados,msg){
+  await rpc(acao,dados);if(!valido())return;
+  if(acao==='criar'){mes='';estado='';filtro=dados.cliente||'';aberta='';dlg.scrollTop=0}
+  else aberta=dados.id;
+  try{await atualizar(msg)}catch{falha('Salvo. Feche e abra o financeiro para atualizar os dados.')}
+ }
+ function desenhar(){
+  const base=linhas.filter(r=>!filtro||r.cliente===filtro);
+  const ativos=base.filter(r=>!r.cancelado);
+  const venc=ativos.filter(r=>periodo(r.prazo));
+  const receitas=venc.filter(r=>r.tipo==='Receita');
+  const caixa=t=>soma(ativos.filter(r=>r.tipo===t),r=>soma(r.pagamentos,p=>!p.cancelado&&periodo(p.dia)?p.valor:0));
+  const entradas=caixa('Receita'),saidas=caixa('Despesa');
+  const indicadores=admin?[['Receita prevista',soma(receitas,r=>r.valor)],['Recebido',entradas],['A receber no prazo',soma(receitas,r=>r.prazo>=hoje?saldo(r):0)],['Em atraso',soma(receitas,r=>r.prazo<hoje?saldo(r):0)],['Despesas a pagar',soma(venc,r=>r.tipo==='Despesa'?saldo(r):0)],['Despesas pagas',saidas],['Resultado de caixa',entradas-saidas]]:[['Pagamentos feitos',entradas],['Em atraso',soma(receitas,r=>r.prazo<hoje?saldo(r):0)],['Total pendente',soma(receitas,saldo)]];
+  const visiveis=base.filter(r=>(periodo(r.prazo)||r.pagamentos.some(p=>!p.cancelado&&periodo(p.dia)))&&(estado?status(r)===estado:!r.cancelado));
+  $('finTela').innerHTML=`<h2>${admin?'Visão geral':'Suas cobranças'}</h2><div class="grid">
+  ${admin?'<label>Cliente<select id="finCliente"><option value="">Todos os clientes</option>'+opcoes+'</select></label>':''}
+  <label>Mês de referência<input id="finMes" type="month" value="${esc(mes)}"></label><div><button id="limpar" class="link">Todos os meses</button> <button class="link" id="atualizarFin">Atualizar</button></div></div>
+  <div class="nums">${indicadores.map(([nome,v])=>'<div class="num"><small>'+nome+'</small><b>'+moeda(v)+'</b></div>').join('')}</div>
+  <small>Previsões e pendências usam o vencimento. O caixa usa a data de cada pagamento. Sem mês selecionado, os totais incluem todo o histórico.</small>
+  ${admin?`<details id="novoFin"><summary>＋ Novo lançamento</summary><form id="criarFin">
+  <div class="grid"><label>Tipo<select name="tipo"><option>Receita</option><option>Despesa</option></select></label>
+  <label>Cliente<select name="cliente" required><option value="">Selecione um cliente</option>${opcoes}</select></label></div>
+  <label>Descrição<input name="titulo" required maxlength="170" placeholder="Ex. Gestão de redes sociais"></label>
+  <div class="grid"><label>Frequência<select name="modo"><option value="Unica">Única</option><option>Parcelado</option><option value="Mensal">Mensalidade</option></select></label>
+  <label hidden id="qtdFin">Quantidade de meses<input type="number" name="vezes" min="1" max="60" required value="1"></label>
+  <label><span id="rotValor">Valor total (R$)</span><input name="valor" max="999999999.99" ${dinheiro}></label>
+  <label>Primeiro vencimento<input name="prazo" type="date" value="${hoje}" min="2000-01-01" max="2100-12-31" required></label></div>
+  <p><small>Parcelado divide o total. Mensalidade repete o valor a cada mês. O lançamento registra a cobrança sem movimentar dinheiro ou enviar mensagens.</small></p><button>Salvar lançamento</button></form></details>`:''}
+  <div class="line"><h3>Histórico</h3>${admin?'<button class="alt" id="csvFin">Exportar CSV</button>':''}</div>
+  <label>Filtrar histórico<select id="finStatus"><option value="">Todos os ativos</option>${select(['Em aberto','Parcial','Em atraso','Pago',...(admin?['Cancelado']:[])])}</select></label>
+  <div id="listaFin">${visiveis.map(linha).join('')||'<p>Nenhum lançamento para estes filtros.</p>'}</div>`;
+  $('limpar').onclick=()=>{mes='';desenhar()};$('atualizarFin').onclick=()=>agir(()=>atualizar('Dados atualizados.'));
+  $('finMes').onchange=e=>{mes=e.target.value;desenhar()};$('finStatus').value=estado;$('finStatus').onchange=e=>{estado=e.target.value;desenhar()};
+  if(admin){
+   $('finCliente').value=filtro;$('finCliente').onchange=e=>{filtro=e.target.value;desenhar()};
+   $('csvFin').onclick=()=>exportar(visiveis);
+   const f=$('criarFin'),el=f.elements;el.cliente.value=filtro;
+   el.tipo.onchange=()=>{el.cliente.required=el.tipo.value==='Receita';el.cliente.options[0].textContent=el.cliente.required?'Selecione um cliente':'Despesa geral'};
+   el.modo.onchange=()=>{const unico=el.modo.value==='Unica';$('qtdFin').hidden=unico;el.vezes.min=unico?1:2;el.vezes.value=unico?1:2;$('rotValor').textContent=el.modo.value==='Mensal'?'Valor mensal (R$)':'Valor total (R$)'};
+   f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.valor=valor(d.valor);d.vezes=Number(d.vezes);
+    if(!d.titulo.trim()||d.modo==='Parcelado'&&d.valor<d.vezes)return avisar('Confira a descrição e o valor de cada parcela.');
+    if(confirm('Registrar '+d.vezes+' lançamento(s) para '+el.cliente.selectedOptions[0].textContent+' no total de '+moeda(d.valor*(d.modo==='Mensal'?d.vezes:1))+'?'))agir(()=>mudar('criar',d,'Lançamento salvo. Abra o item para registrar o pagamento.'))}
+  }
+  visiveis.forEach(conectar)
+ }
+ function linha(r){
+  const falta=saldo(r),id=r.id;
+  return `<details id="f${id}" ${aberta===id?'open':''}><summary><span>${esc(r.titulo)} · ${moeda(r.valor)}</span> <span class="badge ${status(r)==='Pago'?'pago':''}">${status(r)}</span><br><small>${admin?esc(r.nome)+' · '+r.tipo+' · ':''}Venc. ${data(r.prazo)}${!r.cancelado?' · Falta '+moeda(falta):''}</small></summary>
+  ${r.pagamentos.map((p,i)=>`<div class="mov"><strong>${moeda(p.valor)}</strong> · ${data(p.dia)} · ${esc(p.meio)}
+  ${p.cancelado?' · Registro estornado':`<div class="line">${r.tipo==='Receita'?'<button class="link" data-pdf="'+i+'">Recibo · Salvar PDF</button>':''}${admin?'<button class="link" data-estornar="'+i+'">Estornar registro</button>':''}</div>`}</div>`).join('')}
+  ${admin&&falta>0&&!r.cancelado?`<form class="pagar"><div class="grid"><label>Valor pago (R$)<input ${dinheiro} name="valor" max="${falta/100}" value="${(falta/100).toFixed(2)}"></label><label>Data do pagamento<input type="date" min="2000-01-01" name="dia" max="${hoje}" value="${hoje}" required></label><label>Forma<select name="meio">${select(['Pix','Dinheiro','Cartão','Boleto','Transferência','Outro'])}</select></label></div><p><small>Para um pagamento parcial, informe apenas o valor pago.</small></p><button>Registrar pagamento</button></form>`:''}
+  ${r.anexos.map((a,i)=>'<p><button class="link" data-arquivo="'+i+'">Baixar comprovante '+(i+1)+' · '+data(a.criado)+' · '+(a.por==='admin'?'Ellen':'Cliente')+'</button></p>').join('')}
+  ${!r.cancelado?`<form class="prova"><label>Comprovante · PDF, PNG ou JPG até 2 MB<input type="file" required accept="application/pdf,image/png,image/jpeg"></label><p><small>${r.tipo==='Receita'?'Visível para Ellen e para o cliente desta cobrança.':'Visível apenas para você.'} O envio do arquivo não confirma o pagamento.</small></p><button class="alt">Anexar comprovante</button></form>`:''}
+  ${admin&&!pago(r)&&!r.cancelado?'<button class="link cancelar">Cancelar lançamento</button>':''}</details>`
+ }
+ function conectar(r){
+  const box=$('f'+r.id),id=r.id;
+  const f=box.querySelector('.pagar');
+  if(f){const chave=crypto.randomUUID();f.onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(f));d.valor=valor(d.valor);
+   if(confirm('Confirmar '+moeda(d.valor)+' por '+d.meio+' em '+data(d.dia)+' para '+r.titulo+'?'))agir(()=>mudar('pagar',{id,chave,...d},'Pagamento registrado.'))}}
+  const cancel=box.querySelector('.cancelar');if(cancel)cancel.onclick=()=>{if(confirm('Cancelar apenas este lançamento? O histórico administrativo será mantido.'))agir(()=>mudar('cancelar',{id},'Lançamento cancelado.'))};
+  box.querySelectorAll('[data-pdf]').forEach(b=>b.onclick=()=>recibo(r,r.pagamentos[b.dataset.pdf]));
+  box.querySelectorAll('[data-estornar]').forEach(b=>b.onclick=()=>{const p=r.pagamentos[b.dataset.estornar];if(confirm('Desfazer o registro de '+moeda(p.valor)+'? Isso não devolve dinheiro nem invalida cópias já baixadas.'))agir(()=>mudar('estornar',{id,baixa:p.id},'Registro estornado.'))});
+  const prova=box.querySelector('.prova');
+  if(prova)prova.onsubmit=e=>{e.preventDefault();const file=prova.querySelector('input').files[0];agir(async()=>{
+   if(!file||!file.size||file.size>2097152||!['application/pdf','image/png','image/jpeg'].includes(file.type))falha('Selecione um PDF, JPG ou PNG de até 2 MB.');
+   const base64=await new Promise((ok,no)=>{let fr=new FileReader();fr.onload=()=>ok(fr.result.split(',')[1]);fr.onerror=no;fr.readAsDataURL(file)});
+   if(valido())await mudar('anexar',{id,base64,formato:file.type},'Comprovante anexado.')
+  })};
+  box.querySelectorAll('[data-arquivo]').forEach(b=>b.onclick=()=>agir(async()=>{
+   const a=r.anexos[b.dataset.arquivo];const obj=await rpc('baixar',{id,anexo:a.id});if(!valido())return;
+   const ext={'image/png':'png','image/jpeg':'jpg','application/pdf':'pdf'}[obj.formato];if(!ext)falha('Formato desconhecido.');
+   baixar(new Blob([Uint8Array.from(atob(obj.base64),c=>c.charCodeAt(0))],{type:obj.formato}),'Comprovante-'+a.id+'.'+ext);avisar('')
+  }))
+ }
+ function exportar(rows){
+  const br=n=>(n/100).toFixed(2).replace('.',',');
+  const linhasCSV=[['Cliente','Tipo','Descrição','Vencimento','Valor original','Em aberto hoje','Situação','Data paga','Forma','Valor pago no período','Registro']];
+  for(const r of rows){
+   const ps=r.pagamentos.filter(p=>!p.cancelado&&periodo(p.dia));
+   (ps.length?ps:[null]).forEach((p,i)=>linhasCSV.push([r.nome,r.tipo,r.titulo,data(r.prazo),i?'':br(r.valor),i?'':br(r.cancelado?0:saldo(r)),status(r),p?data(p.dia):'',p?.meio||'',p?br(p.valor):'0,00',r.id]))
+  }
+  const campo=x=>'"'+String(x).replace(/^\s*[=+@-]/,"'$&").replaceAll('"','""')+'"';
+  baixar(new Blob(['\ufeff'+linhasCSV.map(l=>l.map(campo).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Financeiro-'+(mes||'historico')+'.csv')
+ }
+ agir(()=>atualizar())
+}
