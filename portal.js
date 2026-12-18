@@ -24,8 +24,234 @@ async function api(path,body,method='POST'){
 }
 async function run(fn){if(busy)return;busy=true;notify('Aguarde…');try{await fn()}catch(e){notify(e instanceof TypeError?'Confira a conexão e tente de novo.':e.message)}finally{busy=false}}
 function home(){
- app.innerHTML='<div class="hero"><h1>Para marcas<br>que querem ser<br>lembradas.</h1><p>Sou Ellen de Sousa. Planejo sua comunicação, produzo conteúdo e crio sites para aproximar sua marca das pessoas.</p><a class="btn" href="#servicos">Conhecer serviços ↓</a></div><section id="servicos"><h2>Como posso ajudar?</h2>'+services.map(([s,d])=>'<details><summary>'+s+'</summary><p>'+d+'</p></details>').join('')+'<p>Orçamentos personalizados sob consulta. Pagamento por Pix ou cartão.</p>'+(/^55\d{10,11}$/.test(cfg.whatsapp)?'<a class="btn" href="https://wa.me/'+cfg.whatsapp+'">Solicitar orçamento ↗</a>':'')+'</section>';
- if(location.hash==='#servicos')$('servicos').scrollIntoView();else scrollTo(0,0)
+ if(!$('vitrine')){
+ const tel='5584999383761',email='desousaellen8@gmail.com';
+ const depoimentos=[]; // Adicionar apenas textos autorizados, no formato {autor:'...',texto:'...'}
+ const catalogo=[
+ ['Estratégia','Diagnóstico de redes sociais','Analiso a bio, a identidade, o posicionamento e os conteúdos de um perfil. Você recebe um relatório, um plano de ação e uma devolutiva online.'],
+ ['Estratégia','Consultoria estratégica','Em uma conversa de até 60 minutos, definimos prioridades. Depois, envio um resumo com os próximos passos.'],
+ ['Estratégia','Planejamento editorial','Organizo os temas, formatos e o tom de voz da marca em um calendário de 30 dias.'],
+ ['Redes sociais','Criação e otimização de Instagram','Preparo a bio, a foto de perfil com sua identidade, os destaques e três publicações iniciais.'],
+ ['Redes sociais','Gestão mensal','Planejo, escrevo e programo os conteúdos. Acompanho os resultados e ajusto a pauta com você. Conheça os três planos na tela Planos.'],
+ ['Design','Pacotes de artes','Escolha 5, 10 ou 15 peças estáticas para feed ou stories, nos tamanhos combinados.'],
+ ['Design','Templates e materiais digitais','Crio modelos editáveis, apresentações, materiais promocionais e PDFs a partir da sua marca.'],
+ ['Design','Manual de marca','Organizo o uso da sua identidade visual existente com orientações para logo, cores, fontes e aplicações.'],
+ ['Conteúdo','Roteiros e legendas','Transformo as dúvidas do seu público em roteiros para vídeos curtos e textos para as redes sociais.'],
+ ['Conteúdo','Produção audiovisual','Planejo, capto e edito vídeos curtos em Fortaleza. Definimos em conjunto a quantidade, o local e os formatos.'],
+ ['Sites','Landing page','Uma página dedicada a uma oferta, com apresentação, benefícios e caminho direto para o contato ou formulário.'],
+ ['Sites','Site institucional ou portfólio','Apresento sua história, serviços e projetos em um site adaptado ao celular e ao computador.'],
+ ['Sites','Catálogo interativo','Organizo produtos ou serviços por categorias, com fichas e solicitação de pedidos ou orçamentos pelo WhatsApp.'],
+ ['Campanhas e eventos','Campanhas e lançamentos','Planejo a sequência de divulgação, os textos e as peças para apresentar uma novidade ao seu público.'],
+ ['Campanhas e eventos','Cobertura de eventos','Faço a captação presencial e publico stories durante o evento, de acordo com a programação e a duração contratada.']
+ ];
+ const planos=[['Essencial','Para manter o perfil em dia.',6,1,4,1,'Resumo mensal'],['Estratégica','Para explorar formatos e fortalecer sua marca.',8,2,8,1,'Análise mensal'],['Completa','Para uma rotina mais intensa de publicação.',12,3,12,2,'Análise mensal']];
+ const faq=[['Posso contratar um único serviço?','Sim. Você pode começar por um diagnóstico, um pacote de artes ou um site, por exemplo. A gestão mensal é opcional.'],['Como recebo a proposta?','Envie seu pedido pelo WhatsApp ou e-mail. Depois de entender o projeto, preparo uma proposta com as entregas, os prazos e o investimento. Aceito Pix e cartão.'],['O atendimento é presencial ou online?','Atendo presencialmente em Fortaleza e online em todo o Brasil. Captação, cobertura e deslocamento são orçados separadamente.'],['Os planos incluem anúncios ou atendimento de mensagens?','Trabalho com comunicação orgânica. Não ofereço gestão de tráfego pago. Os planos mensais não incluem atendimento diário de mensagens ou SAC.'],['O que preciso prever para um site?','Vamos combinar as páginas, os textos e as funcionalidades. Domínio, hospedagem e licenças são cobrados à parte.'],['Como aprovo as entregas?','Após a contratação, você recebe um convite para a área do cliente. Lá pode preencher o briefing, revisar materiais, pedir ajustes e acompanhar pagamentos.']];
+ const menu=[['inicio','Início'],['sobre','Sobre'],['servicos','Serviços'],['planos','Planos'],['portfolio','Portfólio'],['processo','Como trabalho'],['duvidas','Dúvidas'],['orcamento','Orçamento']];
+ const nav=menu.map(([id,n])=>'<a href="#'+id+'">'+n+'</a>').join('');
+ const pedir=n=>'<a class="pedido" href="#orcamento" data-serv="'+esc(n)+'">Solicitar orçamento ↗</a>';
+ const wa=texto=>'https://wa.me/'+tel+'?text='+encodeURIComponent(texto);
+ const vitrine=document.createElement('div');vitrine.id='vitrine';
+ vitrine.innerHTML=`<style>
+ body:has(#vitrine)>header,body:has(#vitrine)>footer{display:none}
+ #vitrine{--vinho:#861b2a;--tinta:#2e2022;--ouro:#d8b27c;--papel:#faf3e9;color:var(--tinta);background:var(--papel);line-height:1.55}
+ #vitrine section{padding:clamp(48px,7vw,108px) max(6%,calc((100% - 1190px)/2));scroll-margin-top:12px}
+ #vitrine .top{background:white;display:flex;align-items:center;justify-content:space-between;gap:18px;padding:15px max(6%,calc((100% - 1190px)/2))}
+ #vitrine .top img{display:block;width:163px}#vitrine .links{display:flex;flex-wrap:wrap;gap:clamp(12px,1.65vw,28px);font-size:15px;font-weight:bold}
+ #vitrine a:hover{text-decoration:underline;text-underline-offset:5px}
+ #vitrine .cta,#vitrine button{border-radius:40px;padding:13px 21px;font-size:15px;display:inline-block;color:white;font-weight:bold;background:var(--vinho);cursor:pointer}
+ #vitrine .capa{background:linear-gradient(120deg,#6f1021,#941c2e);color:white;display:grid;grid-template-columns:1.5fr 1fr;align-items:center;gap:4%}
+ #vitrine h1,#vitrine h2,#vitrine h3,#vitrine p{margin:0}
+ #vitrine h1{font-size:clamp(54px,6.15vw,91px);line-height:1.01;letter-spacing:-.068em;color:white;margin:24px 0}
+ #vitrine em{font-family:Georgia,serif;font-weight:400;letter-spacing:-.055em}
+ #vitrine h1 em{color:#f3d4a8;font-size:1.09em}
+ #vitrine h2{font-size:clamp(38px,4.3vw,66px);margin:16px 0 24px}
+ #vitrine h3{font-size:25px;margin-bottom:12px}
+ #vitrine .k{font-size:12px;letter-spacing:.16em;text-transform:uppercase;font-weight:bold}
+ #vitrine p{max-width:58ch;font-size:17px;line-height:1.65}
+ #vitrine .capa p{max-width:44ch;color:#fff1e8;font-size:18px}
+ #vitrine .acoes{display:flex;gap:20px;align-items:center;flex-wrap:wrap;margin-top:28px}
+ #vitrine .claro{background:var(--papel);color:var(--vinho)}
+ #vitrine .arte{aspect-ratio:1;position:relative;display:grid;place-items:center}
+ #vitrine .arte:before,#vitrine .arte:after{content:"";position:absolute;inset:4%;border:1px solid #f3d4a899;border-radius:100%}
+ #vitrine .arte:after{inset:35% -5%;transform:rotate(-32deg);border-color:#f3d4a870}
+ #vitrine .marca{font-size:clamp(155px,19vw,295px);font-weight:bold;letter-spacing:-.11em;line-height:1;transform:translate(-14%,-10%);color:var(--papel);z-index:1}
+ #vitrine .estrela{position:absolute;right:9%;top:12%;width:32%;z-index:2}
+ #vitrine .dupla{display:grid;grid-template-columns:1fr 1.2fr;gap:7%;align-items:start}
+ #vitrine .branco{background:white}#vitrine .corpo p+p{margin-top:14px}
+ #vitrine .filtros{display:flex;gap:8px;flex-wrap:wrap;margin:26px 0}
+ #vitrine .filtros button{background:transparent;border:1px solid #d1bcb3;color:var(--vinho);padding:9px 16px}
+ #vitrine .filtros [aria-pressed=true]{background:var(--vinho);color:white}
+ #vitrine .cards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin:28px 0}
+ #vitrine .plano{background:white;border-radius:18px;padding:clamp(20px,2.6vw,38px);display:flex;flex-direction:column}
+ #vitrine .plano:nth-child(2){background:var(--vinho);color:white}
+ #vitrine .plano:nth-child(2) h3,#vitrine .plano:nth-child(2) .pedido{color:white}
+ #vitrine .plano h3{font-size:32px}#vitrine .plano p{font-size:16px}
+ #vitrine ul{list-style:none;padding:0;margin:24px 0;flex:1}
+ #vitrine li{padding:10px 0;border-top:1px solid #b899894d}
+ #vitrine .pedido{display:inline-block;font-weight:bold;color:var(--vinho);text-decoration:underline;text-underline-offset:5px}
+ #vitrine details{padding:18px 0}#vitrine summary{cursor:pointer;color:var(--vinho);font-weight:bold;font-size:21px}
+ #vitrine details p{max-width:74ch;margin:14px 0}#vitrine .escuro{background:var(--tinta);color:var(--papel)}
+ #vitrine .escuro h2,#vitrine .escuro h3{color:var(--papel)}
+ #vitrine #portfolio h2{max-width:16em}
+ #vitrine .cases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:24px;margin:38px 0 28px;align-items:start}
+ #vitrine .caso{background:#fffaf3;color:var(--tinta);border-radius:18px;overflow:hidden}
+ #vitrine .poster{aspect-ratio:1.62;display:grid;place-items:center;overflow:hidden;position:relative}
+ #vitrine .praia{background:linear-gradient(145deg,#faecd3,#ffdfbc)}
+ #vitrine .praia:after{content:"";position:absolute;inset:89% -10% -40%;border-radius:50%;background:#edb98770;box-shadow:0 -13px #fff3de88;transform:rotate(-6deg)}
+ #vitrine .praia img{width:62%;height:auto;transform:translateY(-5%)}
+ #vitrine .revista{background:#126269;background:radial-gradient(ellipse at 25% 20%,#33787a,#094248)}
+ #vitrine .revista img{position:absolute;height:84%;width:auto;transform:rotate(6deg);box-shadow:-3px 3px #d6c9ae,-5px 5px #f7ecd6,-12px 17px 22px #062b3099}
+ #vitrine .resumo{padding:clamp(21px,2.8vw,40px)}
+ #vitrine .resumo .k{color:#80574b;letter-spacing:.105em}
+ #vitrine .resumo h3{font-size:clamp(28px,3vw,44px);color:var(--vinho);margin:13px 0 16px}
+ #vitrine .resumo p{font-size:16px}#vitrine .resumo em{letter-spacing:normal}
+ #vitrine .resumo details{margin:22px 0 18px;border-bottom:1px solid #cdbbb1}
+ #vitrine .resumo summary{font-size:17px}
+ #vitrine .resumo .pedido,#vitrine .resumo .ampliar{background:none;color:var(--vinho);font-size:16px;padding:0;font-weight:bold;text-decoration:underline;text-underline-offset:5px}
+ #vitrine .proprio summary,#vitrine .proprio a{color:#f3d4a8}
+ #vitrine #capaGrande{padding:0;background:var(--papel);border:none;max-width:94vw;max-height:94dvh;border-radius:9px}
+ #vitrine #capaGrande::backdrop{background:#1f1113db}#vitrine #capaGrande form{position:sticky;top:0;padding:8px;text-align:right;border-radius:0;background:var(--papel)}
+ #vitrine #capaGrande button{width:auto;padding:8px 16px}#vitrine #capaGrande img{width:min(93vw,57vh);display:block}
+ @media(max-width:800px){#vitrine .cases{grid-template-columns:1fr}}
+ #vitrine .passo{border-top:1px solid #cebcb0;padding:20px 0}#vitrine .passo h3{font-size:22px}
+ #vitrine form{background:#fff;border-radius:18px;padding:clamp(18px,3vw,38px);color:var(--tinta);min-width:0}
+ #vitrine form button{width:100%}#vitrine .contato{display:block;margin:14px 0;font-weight:bold;overflow-wrap:anywhere}
+ #vitrine .base{display:flex;gap:20px;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:26px 6%;background:white}
+ #vitrine .movel{display:none}#vitrine .movel a{display:block;padding:10px 0;font-weight:bold}
+ @media(max-width:1020px){#vitrine .top .links{display:none}#vitrine .movel{display:block;border:0;padding:0}#vitrine .movel summary{font-size:15px}#vitrine .movel div{position:absolute;left:0;right:0;background:white;padding:15px 6%;z-index:5;box-shadow:0 14px 20px #43111820}#vitrine .top img{width:134px}}
+ @media(max-width:800px){#vitrine .cards,#vitrine .dupla,#vitrine .capa{grid-template-columns:1fr;gap:22px}#vitrine .arte{display:none}#vitrine .top{gap:8px;padding:12px 4%}#vitrine .top img{width:clamp(95px,31vw,134px)}#vitrine .top .cta{font-size:12px;padding:10px}#vitrine h1{font-size:clamp(38px,12vw,70px)}#vitrine .capa{padding-top:62px;padding-bottom:62px}#vitrine .capa p{font-size:16px}#vitrine .k{font-size:10px}#vitrine .acoes{gap:14px}#vitrine .exemplo .amostra{font-size:32px}#vitrine .dupla>*{min-width:0}}
+ 
+#vitrine .cases{align-items:stretch}
+#vitrine a.caso:hover{text-decoration:none}
+#vitrine .caso strong{display:inline-block;margin-top:22px;color:var(--vinho);border-bottom:1px solid}
+#vitrine .praia{display:flex;justify-content:center;gap:1.5%}
+#vitrine .praia:after{display:none}
+#vitrine .praia img{width:29%;transform:rotate(-7deg);box-shadow:0 10px 18px #58230336}
+#vitrine .praia img:nth-child(2){transform:translateY(-4%) scale(1.14);z-index:1}
+#vitrine .praia img:last-child{transform:rotate(7deg)}
+#vitrine.mostra>section{display:none}
+#vitrine .historia{outline:none;padding-bottom:4vw}
+#vitrine .abertura{background:#801528;color:#fffaf3;padding:clamp(40px,5vw,84px) max(6%,calc((100% - 1100px)/2)) clamp(86px,10vw,160px)}
+#vitrine .abertura a{color:inherit}#vitrine article.historia{margin:0;border:0;padding:0 0 4vw;background:transparent}
+#vitrine .abertura .k{color:#ffe2b6}
+#vitrine .abertura h1{font-size:clamp(36px,10.6vw,128px);margin:32px 0 16px}
+#vitrine .historia p{max-width:700px;margin-top:20px;font-size:clamp(17px,1.5vw,21px)}
+#vitrine .abertura p{font:normal clamp(22px,2.2vw,34px)/1.33 Georgia,serif;max-width:790px;margin-top:32px}
+#vitrine .texto{margin:clamp(40px,6vw,84px) auto;width:88%;max-width:740px}
+#vitrine .texto .k{color:var(--vinho)}
+#vitrine .gal,#vitrine .fim{display:grid;width:88%;max-width:1100px;margin:auto;gap:clamp(8px,1.4vw,22px)}
+#vitrine .abertura+.gal{margin-top:max(-6vw,-90px)}
+#vitrine .gal button{background:none;border-radius:0;padding:0;cursor:zoom-in;box-shadow:0 6px 18px #49211712;align-self:center}
+#vitrine .gal img{display:block;width:100%}
+#vitrine .tres{grid-template-columns:repeat(3,1fr)}
+#vitrine .cinco{grid-template-columns:repeat(5,1fr)}
+#vitrine .duas{grid-template-columns:1fr 1fr}
+#vitrine .par{grid-template-columns:2.5fr 1fr}
+#vitrine .fim{border-top:1px solid #dacabc;padding:32px 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;margin-top:54px;font-weight:bold}
+#zoomCase{padding:0;border:none;background:transparent;max-width:96vw;max-height:96dvh}
+#zoomCase::backdrop{background:#200e11ed}
+#vitrine #zoomCase button{display:block;margin:0 0 8px auto;color:#321c1c;background:white;padding:8px 16px}
+#zoomCase img{display:block;max-width:95vw;max-height:82dvh;margin:auto}
+@media(max-width:700px){#vitrine .duas,#vitrine .par{grid-template-columns:1fr}#vitrine .cinco,#vitrine .tres{grid-template-columns:1fr 1fr}#vitrine .gal:is(.tres,.cinco) button:first-child{grid-column:span 2}#vitrine .abertura+.gal{margin-top:-56px}}
+
+#vitrine>[hidden]{display:none!important}
+#vitrine>section{min-height:calc(100svh - 104px);padding-bottom:105px}
+#vitrine .top{padding-block:10px}
+#vitrine .top img{width:clamp(112px,14vw,155px)}
+#vitrine .movel{display:block;position:fixed;bottom:max(18px,env(safe-area-inset-bottom));right:4%;z-index:40;border:0;padding:0}
+#vitrine .movel summary{display:block;list-style:none;border-radius:48px;background:#301d21;color:white;padding:15px 24px;font-size:16px;box-shadow:0 4px 16px #250b1436}
+#vitrine .movel summary::after,#vitrine .movel summary::-webkit-details-marker{display:none}
+#vitrine .movel div{position:absolute;inset:auto 0 calc(100% + 10px) auto;border-radius:20px;background:white;padding:14px;width:min(284px,92vw);max-height:69dvh;overflow:auto;box-shadow:0 12px 50px #1c040a44}
+#vitrine .movel a{padding:10px 15px;border-radius:10px}
+#vitrine .movel a[aria-current],#vitrine .movel a:hover{background:#f7ece7;color:var(--vinho)}
+#vitrine .base{padding-bottom:92px}
+#vitrine .trilha{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:42px}
+#vitrine .etapa{display:flex;flex-direction:column;background:white;border-radius:18px;padding:clamp(18px,2vw,36px)}
+#vitrine .etapa span{font:italic 58px Georgia;color:var(--vinho);margin-bottom:26px}
+#vitrine .etapa p{margin-bottom:24px;font-size:16px}
+#vitrine .etapa b{margin-top:auto;border-top:1px solid #c2a5a2;padding-top:15px;font-size:14px}
+#vitrine .etapa:last-child{background:var(--vinho);color:white}
+#vitrine .etapa:last-child :is(span,h3){color:#ffead0}
+@media(max-width:1050px){#vitrine .trilha{grid-template-columns:1fr 1fr}}
+@media(max-width:620px){#vitrine .trilha{grid-template-columns:1fr}#vitrine .etapa span{font-size:38px;margin-bottom:12px}#vitrine .movel summary{padding:12px 18px}}
+</style>
+ <div class="top" id="inicio"><a href="#inicio"><img src="logo.png" alt="Ellen de Sousa — Estratégia e Comunicação"></a><details class="movel"><summary>☰ &nbsp; Menu</summary><div>${nav}</div></details><a class="cta" href="#cliente">Área do cliente ↗</a></div>
+ <section id="capa" class="capa"><div><div class="k">Fortaleza, CE &nbsp; / &nbsp; Atendimento em todo o Brasil</div><h1>Para marcas<br>que querem ser<br><em>lembradas.</em></h1><p>Sou Ellen de Sousa. Planejo o que sua marca vai dizer, crio o conteúdo e desenvolvo o site onde seus clientes encontram o que procuram.</p><div class="acoes"><a class="cta claro" href="#servicos">Conhecer serviços ↗</a><a href="#portfolio">Ver projetos ↗</a></div></div>
+ <div class="arte" aria-hidden="true"><div class="marca">e.</div><svg class="estrela" viewBox="0 0 100 100"><path d="M50 1V99 M1 50H99 M15 15L85 85 M15 85L85 15" stroke="#d8b27c" stroke-width="6"/></svg></div></section>
+ <section class="dupla branco" id="sobre"><div><div class="k">Sobre mim</div><h2>Oi, eu sou <em>Ellen.</em></h2></div><div class="corpo"><p>Trabalho com comunicação digital em Fortaleza e estudo Biblioteconomia na Universidade Federal do Ceará. Minha experiência reúne varejo, comunicação universitária e projetos comunitários.</p><p>Antes de montar uma pauta ou desenhar uma página, gosto de entender o que seu cliente pergunta, onde busca informação e o que precisa saber para decidir. É daí que saem as ideias para o projeto.</p></div></section>
+ <section id="servicos"><div class="k">Catálogo de serviços</div><h2>O que sua marca <em>precisa hoje?</em></h2><div class="filtros">${['Todos',...new Set(catalogo.map(s=>s[0]))].map((x,i)=>'<button type="button" aria-pressed="'+(i===0)+'">'+x+'</button>').join('')}</div>
+ <div id="ofertas">${catalogo.map(([grupo,n,d])=>'<details data-grupo="'+grupo+'"><summary>'+n+'</summary><p>'+d+'</p>'+pedir(n)+'</details>').join('')}</div></section>
+ <section id="planos" class="branco"><div class="k">Gestão mensal · Um perfil</div><h2>Escolha o ritmo <em>da sua marca.</em></h2><p>Todos os planos incluem planejamento mensal, legendas, programação e uma rodada de ajustes por lote.</p>
+ <div class="cards">${planos.map(([nome,frase,feed,reels,stories,reunioes,rel])=>'<div class="plano" style="border:1px solid #c8ac944d"><h3>'+nome+'</h3><p>'+frase+'</p><ul><li>'+feed+' publicações no feed</li><li>Até '+reels+(reels===1?' Reel incluído':' Reels incluídos')+' nesse total</li><li>'+stories+' stories simples ou adaptados</li><li>'+reunioes+(reunioes===1?' reunião mensal':' reuniões mensais')+'</li><li>'+rel+' de desempenho</li></ul>'+pedir('Gestão '+nome)+'</div>').join('')}</div>
+ <p>Investimento sob consulta. A captação presencial é orçada à parte. Para projetos remotos, podemos combinar a troca dos Reels por artes estáticas.</p></section>
+ <section id="portfolio" class="escuro">
+<div class="k">Portfólio &nbsp; / &nbsp; Trabalhos selecionados</div><h2>Cases de <em>sucesso.</em></h2><div class="cases"><a class="caso" href="#case-luar"><div class="poster praia"><img loading="lazy" src="luar-10.webp" alt="Conversa de uma lojista sobre reposição de estoque"><img loading="lazy" src="luar-11.webp" alt="Compre na Luar da Praia sem sair de casa"><img loading="lazy" src="luar-12.webp" alt="Da compra em dezembro à vitrine de Carnaval"></div><div class="resumo"><div class="k">01 &nbsp; / &nbsp; Social media</div><h3>Luar da Praia</h3><p>Produzo conteúdo para o Instagram da Luar da Praia, marca de moda praia de Fortaleza. Uma das minhas pautas começa com uma dúvida de lojista. Como montar a vitrine de verão?</p><strong>Ver projeto completo ↗</strong></div></a><a class="caso" href="#case-ceara"><div class="poster revista"><img loading="lazy" src="cearensidades-capa.webp" alt="Capa da revista Cearensidades"></div><div class="resumo"><div class="k">02 &nbsp; / &nbsp; Criação de marca</div><h3>Cearensidades</h3><p>Criei a identidade visual e verbal da revista Cearensidades. Do desenho do mapa ao tom das legendas, cada escolha convida o leitor a descobrir o Ceará por diferentes olhares.</p><strong>Ver projeto completo ↗</strong></div></a></div><details class="proprio"><summary>Projeto próprio · Ellen de Sousa</summary><p>Desenvolvi este site para reunir o catálogo de serviços, o pedido de orçamento e uma área privada onde cada cliente pode preencher o briefing, aprovar conteúdos e acompanhar pagamentos.</p><a class="pedido" href="#servicos">Explorar o catálogo ↗</a></details>
+ </section> <section id="processo"><div class="k">Como trabalho</div><h2>Do primeiro contato <em>à entrega.</em></h2><div class="trilha">${[
+['Conversa','Você me conta o que quer mudar. Analiso os canais da marca e identifico por onde começar.','Objetivos e prioridades'],
+['Proposta','Apresento as entregas, o cronograma e as condições de pagamento. Com a proposta aprovada, você recebe acesso ao briefing.','Proposta e briefing'],
+['Criação','Transformo as respostas em pautas, peças ou páginas. Você acompanha as versões e pede ajustes pela área do cliente.','Materiais para aprovação'],
+['Entrega','Com sua aprovação, entrego os arquivos ou publico o conteúdo combinado. Nos planos mensais, analiso os resultados para planejar o próximo ciclo.','Entrega e acompanhamento']
+].map(([n,d,t],i)=>'<div class="etapa"><span>0'+(i+1)+'</span><h3>'+n+'</h3><p>'+d+'</p><b>'+t+'</b></div>').join('')}</div><div class="acoes"><a class="cta" href="#orcamento">Pedir uma proposta ↗</a><a href="#portfolio">Ver projetos ↗</a></div></section>
+ ${depoimentos.length?'<section id="depoimentos"><h2>Quem já trabalhou comigo</h2>'+depoimentos.map(x=>'<blockquote>'+esc(x.texto)+'<br><strong>'+esc(x.autor)+'</strong></blockquote>').join('')+'</section>':''}
+ <section class="dupla branco" id="duvidas"><div><div class="k">Perguntas frequentes</div><h2>Antes de <em>começar.</em></h2></div><div>${faq.map(([q,a])=>'<details><summary>'+q+'</summary><p>'+a+'</p></details>').join('')}</div></section>
+ <section id="orcamento" class="dupla"><div><div class="k">Orçamento personalizado</div><h2>Vamos falar da <em>sua marca?</em></h2><p>Preencha o pedido ou fale comigo diretamente. Atendo em Fortaleza e online em todo o Brasil.</p><a class="contato" href="${wa('Oi, Ellen! Quero solicitar um orçamento.')}" target="_blank" rel="noopener">WhatsApp · (84) 99938-3761 ↗</a><a class="contato" href="mailto:${email}">${email}</a></div>
+ <form id="pedidoPublico"><label>Seu nome<input name="pessoa" maxlength="80" required autocomplete="name"></label><label>Marca ou negócio<input name="marca" maxlength="100" required autocomplete="organization"></label><label>Serviço de interesse<select name="servico"><option>Quero ajuda para escolher</option>${catalogo.map(x=>'<option>'+x[1]+'</option>').join('')+planos.map(x=>'<option>Gestão '+x[0]+'</option>').join('')}</select></label><label>O que você quer alcançar?<textarea name="objetivo" placeholder="Conte um pouco sobre o projeto e o prazo." maxlength="650" required></textarea></label><label>Canal de contato<select name="canal"><option>WhatsApp</option><option>E-mail</option></select></label><button>Preparar mensagem ↗</button><p style="font-size:13px;margin-top:12px">Você revisa e envia a mensagem no aplicativo escolhido. O formulário não salva seus dados neste site.</p><div id="alternativa" role="status"></div></form></section>
+ <article hidden id="case-luar" class="historia" tabindex="-1">
+ <div class="abertura"><div class="k"><a href="#portfolio">← Cases de sucesso</a> &nbsp; / &nbsp; 01</div><h1>Luar da Praia</h1><div class="k">Social media &nbsp; / &nbsp; Instagram &nbsp; / &nbsp; Fortaleza, CE</div><p>O verão começa em dezembro. Para quem vende moda praia, a escolha do que vai para a vitrine começa bem antes.</p></div>
+ <div class="gal tres"><button type="button" aria-label="Ampliar Conversa de uma lojista sobre reposição de estoque"><img loading="lazy" src="luar-10.webp" alt="Conversa de uma lojista sobre reposição de estoque"></button><button type="button" aria-label="Ampliar Compre na Luar da Praia sem sair de casa"><img loading="lazy" src="luar-11.webp" alt="Compre na Luar da Praia sem sair de casa"></button><button type="button" aria-label="Ampliar Da compra em dezembro à vitrine de Carnaval"><img loading="lazy" src="luar-12.webp" alt="Da compra em dezembro à vitrine de Carnaval"></button></div>
+<div class="texto"><div class="k">01 &nbsp; / &nbsp; A pauta</div><h2>O que a lojista <em>precisa decidir?</em></h2>
+<p>Na Luar da Praia, atuo como social media e produzo conteúdo para o Instagram. Para falar com quem compra no atacado, parto das dúvidas que aparecem na hora de fazer um pedido. Quais modelos escolher? Como combinar as cores? Quando repor o estoque?</p>
+<p>Em uma das peças, usei uma conversa de WhatsApp para brincar com a ideia de comprar “só o básico”. Em outra, organizei o calendário da lojista em três momentos, do pedido em dezembro à vitrine de janeiro e à preparação para o Carnaval.</p></div>
+<div class="texto"><div class="k">02 &nbsp; / &nbsp; Carrossel para o Instagram</div><h2>Uma vitrine em <em>cinco telas.</em></h2><p>Abri o carrossel com uma pergunta sobre quem vai usar o biquíni. A partir daí, mostrei como agrupar os modelos, combinar cores e fotografar as peças. Na última tela, convidei a lojista a montar a seleção com a equipe pelo WhatsApp.</p></div><div class="gal cinco"><button type="button" aria-label="Ampliar Quem vai comprar na sua loja?"><img loading="lazy" src="luar-01.webp" alt="Quem vai comprar na sua loja?"></button><button type="button" aria-label="Ampliar Como organizar os modelos em três grupos"><img loading="lazy" src="luar-02.webp" alt="Como organizar os modelos em três grupos"></button><button type="button" aria-label="Ampliar Como combinar cores neutras e fortes"><img loading="lazy" src="luar-03.webp" alt="Como combinar cores neutras e fortes"></button><button type="button" aria-label="Ampliar Dicas para fotografar as peças"><img loading="lazy" src="luar-04.webp" alt="Dicas para fotografar as peças"></button><button type="button" aria-label="Ampliar Convite para montar a vitrine pelo WhatsApp"><img loading="lazy" src="luar-05.webp" alt="Convite para montar a vitrine pelo WhatsApp"></button></div><div class="texto"><a class="pedido" href="https://www.instagram.com/luardapraia_oficial/" target="_blank" rel="noopener noreferrer">Conheça a Luar da Praia no Instagram ↗</a></div>
+ <div class="fim"><a class="cta" href="#orcamento">Pedir orçamento ↗</a><a href="#case-ceara">Próximo projeto · Cearensidades →</a></div></article><article hidden id="case-ceara" class="historia" tabindex="-1">
+ <div class="abertura"><div class="k"><a href="#portfolio">← Cases de sucesso</a> &nbsp; / &nbsp; 02</div><h1>Cearensidades</h1><div class="k">Criação de marca &nbsp; / &nbsp; Identidade visual e verbal</div><p>Como dar uma identidade a uma revista que fala de tantos Cearás? Comecei pelo território e pelas histórias que cabem dentro dele.</p></div>
+ <div class="gal uma"><button type="button" aria-label="Ampliar Capa do manual de marca"><img loading="lazy" src="ce-1.webp" alt="Capa do manual de marca"></button></div>
+<div class="texto"><div class="k">01 &nbsp; / &nbsp; Design da marca</div><h2>Um mapa, <em>muitos olhares.</em></h2><p>Criei a marca de Cearensidades, revista cultural desenvolvida em equipe na Universidade Federal do Ceará. Queria que o leitor reconhecesse a revista tanto em um artigo sobre economia quanto em uma história sobre culinária.</p><p>Escolhi o contorno do Ceará como símbolo. Dentro dele, as faixas de cor sugerem paisagens diferentes. Os traços inspirados na xilogravura aparecem nas ilustrações, e a tipografia Poppins acompanha o leitor dos títulos ao texto dos artigos.</p></div><div class="gal duas"><button type="button" aria-label="Ampliar Assinaturas da marca"><img loading="lazy" src="ce-3.webp" alt="Assinaturas da marca"></button><button type="button" aria-label="Ampliar Paleta de cores"><img loading="lazy" src="ce-6.webp" alt="Paleta de cores"></button><button type="button" aria-label="Ampliar Ilustrações e grafismos"><img loading="lazy" src="ce-8.webp" alt="Ilustrações e grafismos"></button><button type="button" aria-label="Ampliar Aplicações no Instagram"><img loading="lazy" src="ce-12.webp" alt="Aplicações no Instagram"></button></div>
+<div class="texto"><div class="k">02 &nbsp; / &nbsp; Tom de voz</div><h2>“O que um prato conta <em>sobre um lugar?”</em></h2><p>Essa é a pergunta que escolhi para apresentar um artigo sobre o baião de dois. Antes de falar de identidade cultural, convidei o leitor a pensar em um prato que talvez conheça de casa.</p><p>Foi assim que defini a voz da revista. A escrita aproxima a pesquisa do cotidiano, situa o assunto no Ceará e dá crédito a quem escreveu. No manual, mostrei como levar esse tom para as legendas da primeira edição.</p></div><div class="gal par"><button type="button" aria-label="Ampliar Tom de voz e legenda sobre o baião de dois"><img loading="lazy" src="ce-9.webp" alt="Tom de voz e legenda sobre o baião de dois"></button><button type="button" aria-label="Ampliar Capa da primeira edição"><img loading="lazy" src="cearensidades-capa.webp" alt="Capa da primeira edição"></button></div>
+ <div class="fim"><a class="cta" href="#orcamento">Pedir orçamento ↗</a><a href="#case-luar">Próximo projeto · Luar da Praia →</a></div></article><dialog id="zoomCase"><button type="button">Fechar ×</button><img alt=""></dialog><div class="base"><strong>Ellen de Sousa · Estratégia e Comunicação</strong><a href="#cliente">Área do cliente ↗</a><a href="#inicio">Início ↑</a></div>`;
+ app.replaceChildren(vitrine);
+ const seguintes={capa:['processo','Como trabalho'],sobre:['portfolio','Conhecer meu portfólio'],servicos:['planos','Comparar planos'],planos:['processo','Como funciona'],portfolio:['processo','Conhecer as etapas'],duvidas:['orcamento','Pedir orçamento']};
+ for(const [id,[dest,texto]] of Object.entries(seguintes)){
+ const link=document.createElement('a');link.href='#'+dest;link.textContent=texto+' ↗';link.style.cssText='display:inline-block;margin-top:25px;text-decoration:underline;text-underline-offset:5px;font-weight:bold';
+ (id==='capa'?$('capa').firstElementChild:$(id)).append(link)
+ }
+ const tela=$('zoomCase');
+ tela.querySelector('button').onclick=()=>tela.close();
+ vitrine.querySelectorAll('.gal button').forEach(b=>b.onclick=()=>{
+ const foto=b.firstElementChild,zoom=tela.querySelector('img');
+ zoom.src=foto.src;zoom.alt=foto.alt;tela.setAttribute('aria-label',foto.alt);tela.showModal()
+ });
+ const f=$('pedidoPublico');
+ vitrine.querySelectorAll('.filtros button').forEach(btn=>btn.onclick=()=>{
+  vitrine.querySelectorAll('.filtros button').forEach(b=>b.setAttribute('aria-pressed',String(b===btn)));
+  vitrine.querySelectorAll('[data-grupo]').forEach(d=>{d.hidden=btn.textContent!=='Todos'&&d.dataset.grupo!==btn.textContent;d.open=false})
+ });
+ vitrine.querySelectorAll('a').forEach(a=>a.addEventListener('click',()=>{
+  vitrine.querySelector('.movel').open=false;
+  if(a.dataset.serv){f.elements.servico.value=a.dataset.serv;$('alternativa').replaceChildren()}
+ }));
+ f.oninput=()=>$('alternativa').replaceChildren();
+ f.onsubmit=e=>{
+  e.preventDefault();
+  const v=Object.fromEntries(new FormData(f));
+  if(!v.pessoa.trim()||!v.marca.trim()||!v.objetivo.trim()){$('alternativa').textContent='Preencha os campos antes de continuar.';return}
+  const msg=['Oi, Ellen! Sou '+v.pessoa.trim()+', da marca '+v.marca.trim()+'.','Gostaria de um orçamento para '+v.servico+'.',v.objetivo.trim()].join('\n');
+  const link=v.canal==='WhatsApp'?wa(msg):'mailto:'+email+'?subject='+encodeURIComponent('Orçamento · '+v.servico)+'&body='+encodeURIComponent(msg);
+  const fallback=document.createElement('a');fallback.href=link;fallback.textContent='Abrir '+v.canal+' novamente ↗';fallback.className='pedido';fallback.target='_blank';fallback.rel='noopener noreferrer';
+  $('alternativa').replaceChildren(fallback);fallback.click()
+ };
+ }
+ const v=$('vitrine'),m=v.querySelector('.movel'),id=location.hash.slice(1);
+ const telas=[...v.querySelectorAll(':scope>section,:scope>article')];
+ const tela=telas.find(t=>t.id===id)||$('capa');
+ telas.forEach(t=>t.hidden=t!==tela);
+ m.open=false;
+ const nome=tela.id==='capa'?'inicio':tela.id.startsWith('case-')?'portfolio':tela.id;
+ m.querySelectorAll('a').forEach(a=>{if(a.hash==='#'+nome)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')});
+ document.title=(tela.querySelector('h1,h2')?.innerText||'Ellen de Sousa').replaceAll('\n',' ')+' · Ellen de Sousa';
+ v.onkeydown=e=>{if(e.key==='Escape'&&m.open){m.open=false;m.querySelector('summary').focus()}};
+ v.onpointerdown=e=>{if(!m.contains(e.target))m.open=false};
+ tela.tabIndex=-1;tela.focus({preventScroll:true});scrollTo(0,0)
 }
 function login(modo='entrar',endereco=''){
  if(demo||!ready)return loginAnterior();
@@ -78,7 +304,7 @@ function loginAnterior(){
 // O banco valida a identidade em cada chamada. Nenhuma chave administrativa no navegador.
 let perfil='';
 function sair(){
- $('financeiro')?.remove();
+ $('oficina')?.remove();$('financeiro')?.remove();
  if(token&&!demo)api('/auth/v1/logout').catch(()=>{});
  token='';perfil='';brief=null;items=[];
  if(location.hash==='#cliente') login();
@@ -111,6 +337,9 @@ async function painel(selecionado='',aviso=''){
  const cadastro='<form id="cad"><p>Informe o e-mail do cliente. Endereços novos receberão um convite. Para atualizar uma marca, repita o e-mail cadastrado.</p><label>Marca ou cliente<input name="nome" required maxlength="100"></label><label>E-mail do cliente<input type="email" name="email" required></label><button>Salvar cliente</button></form>';
  app.innerHTML='<section class="card" style="overflow-wrap:anywhere"><div class="bar"><strong>✳ &nbsp; GESTÃO PRIVADA</strong><button class="alt" id="exit">Sair</button></div><h1>Meus clientes</h1><p>'+clientes.filter(x=>x.ativo).length+' com acesso ativo · '+clientes.filter(x=>!x.ativo).length+' com acesso suspenso</p><p role="status" id="msg"></p>'+bloco('Cadastrar ou atualizar cliente',cadastro,!c)+(c?'<label>Selecionar cliente<select id="escolha">'+opcoes+'</select></label><div id="ficha"></div>':'<p>Cadastre o primeiro cliente para gerenciar projetos, contratos e pagamentos.</p>')+'</section>';
  $('exit').onclick=()=>{if(!busy)sair()};notify(aviso); botaoFin(clientes);
+ for(const [id,t] of [['planilha','Planilha financeira'],['orcamentos','Orçamentos em PDF']]){
+ const b=document.createElement('button');b.id=id;b.textContent=t;b.onclick=()=>oficina(clientes,id);$('exit').before(b)
+ }
  const refazer=async (id,texto)=>{if(!atual())return;try{await painel(id,texto);scrollTo(0,0)}catch(e){sair();notify('Entre novamente para conferir o resultado.')}};
  const enviar=(id,fn)=>{$(id).onsubmit=e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.currentTarget));run(()=>fn(d))}};
  enviar('cad',async d=>{
@@ -329,4 +558,158 @@ function financeiro(clientes){
   baixar(new Blob(['\ufeff'+linhasCSV.map(l=>l.map(campo).join(';')).join('\r\n')],{type:'text/csv;charset=utf-8'}),'Financeiro-'+(mes||'historico')+'.csv')
  }
  agir(()=>atualizar())
+}
+
+function salvarArquivo(blob,nome){
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+}
+function propostaPDF(q){
+ const pdf=['','<< /Type /Catalog /Pages 2 0 R >>','','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Roman /Encoding /WinAnsiEncoding >>','<< /Type /Font /Subtype /Type1 /BaseFont /Times-Bold /Encoding /WinAnsiEncoding >>'];
+ const hex=s=>Array.from(s.replace(/[“”]/g,'"').replace(/[‘’]/g,"'").replace(/[–—]/g,'-').replace(/…/g,'...').replace(/\s/g,' ')).map(c=>(c.charCodeAt(0)<256?c.charCodeAt(0):63).toString(16).padStart(2,'0')).join('');
+ const pages=[],add=(x,y,s,size=12,title=false)=>{pages[pages.length-1]+='BT '+(title?'0.525 0.106 0.165':'0 0 0')+' rg /F'+(title?2:1)+' '+size+' Tf '+x+' '+y+' Td <'+hex(s)+'> Tj ET\n'};
+ let y;
+ const start=()=>{pages.push('');add(52,780,'Ellen de Sousa',22,true);add(52,761,'Estratégia e Comunicação');add(404,779,'Orçamento '+q.id,13,true);add(404,760,'Emissão '+q.dia);add(52,43,'desousaellen8@gmail.com   |   (84) 99938-3761');add(490,43,'Pág. '+pages.length);y=709};
+ const ctx=document.createElement('canvas').getContext('2d');ctx.font='12px "Times New Roman",serif';
+ const line=(s,bold=false)=>{
+  if(y<98)start();
+  if(bold)y-=9;
+  for(const part of s.split('\n')){
+   let buf='';
+   for(const word of part.split(' ')){
+    if(ctx.measureText(buf+' '+word).width>445&&buf){if(y<75)start();add(52,y,buf);y-=17;buf=''}
+    for(const c of word){if(ctx.measureText(buf+c).width>455){if(y<75)start();add(52,y,buf);y-=17;buf=''}buf+=c}
+    buf+=' '
+   }
+   if(y<75)start();add(52,y,buf,bold?15:12,bold);y-=bold?24:17
+  }
+ };
+ start();line('Proposta comercial',true);line('Para '+q.nome);line('Validade até '+q.validade.split('-').reverse().join('/'));
+ line('Serviços e entregas',true);
+ for(const [titulo,n,preco] of q.itens){if(y<130)start();line(titulo);line(n+' × '+reais(preco/100)+'   =   '+reais(preco*n/100));y-=8}
+ if(q.escopo)line(q.escopo);
+ if(y<208)start();line('Investimento',true);
+ if(q.desconto)line('Desconto de '+reais(q.desconto/100));
+ line('Total   '+reais(q.total/100));line('Sinal   '+reais(q.sinal/100)+'     |     Saldo   '+reais((q.total-q.sinal)/100));
+ line('Prazo e condições',true);line(q.condicoes);
+ const refs=[];
+ for(const content of pages){
+ const n=pdf.length;refs.push(n+' 0 R');pdf.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents '+(n+1)+' 0 R >>','<< /Length '+content.length+' >>\nstream\n'+content+'endstream')}
+ pdf[2]='<< /Type /Pages /Count '+refs.length+' /Kids ['+refs.join(' ')+'] >>';
+ let out='%PDF-1.4\n',x='xref\n0 '+pdf.length+'\n0000000000 65535 f \n';
+ for(let i=1;i<pdf.length;i++){x+=String(out.length).padStart(10,'0')+' 00000 n \n';out+=i+' 0 obj\n'+pdf[i]+'\nendobj\n'}
+ out+=x+'trailer\n<< /Size '+pdf.length+' /Root 1 0 R >>\nstartxref\n'+out.length+'\n%%EOF';
+ salvarArquivo(new Blob([out],{type:'application/pdf'}),'Orcamento-'+q.id+'.pdf')
+}
+async function oficina(clientes,aba){
+ const sessao=token,ok=()=>token===sessao&&perfil==='admin'&&location.hash==='#cliente';
+ if(!ok()||$('oficina'))return;
+ const url='/rest/v1/ellen_planejamento?id=eq.1',dlg=document.createElement('dialog');dlg.id='oficina';
+ dlg.innerHTML=`<style>
+ #oficina{width:min(1040px,97vw);height:94dvh;max-height:96dvh;border:0;padding:0;background:#fffaf5;color:#302124;border-radius:18px}
+ #oficina::backdrop{background:#29181caa}
+ #oficina .bar{padding:14px 4%;background:#861b2a;color:white;position:sticky;top:0;z-index:5}
+ #oficina .bar button{background:white;color:#861b2a}
+ #oficina button{padding:9px 15px;font-size:14px}
+ #oficina .cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:10px}
+ #oficina .linha{display:grid;grid-template-columns:2fr repeat(4,1fr) auto;gap:8px;align-items:center}
+ #oficina .item{grid-template-columns:3fr 1fr 1.3fr auto}
+ #oficina :is(label,input,select,textarea){min-width:0;font-size:14px}
+ #oficina .res{padding:16px 20px;background:#f3e6da;border-radius:14px;margin:16px 0;font-weight:bold}
+ #oficina .dentro{padding:0 4% 64px}
+ #oficina details{padding:16px 0}
+ #oficina summary{font-size:19px}
+ #oficina h2{font-size:clamp(28px,4vw,44px)}
+ #oficina .av{color:#861b2a;font-weight:bold;overflow-wrap:anywhere}
+ @media(max-width:800px){#oficina .linha{grid-template-columns:1fr 1fr;border-bottom:1px solid #dfcebf;padding:14px 0}#oficina .linha label:first-child{grid-column:1/-1}}
+ </style><div class="bar"><strong>✳ &nbsp; Gestão privada</strong><button id="fecharOf">Voltar</button></div><div class="dentro"><p class="av" role="status" id="avOf">Carregando…</p><div id="dadosOf"></div></div>`;
+ document.body.append(dlg);dlg.showModal();dlg.onclose=()=>dlg.remove();
+ let sujo=false,gravando=false;
+ const fechar=()=>{if(!gravando&&(!sujo||confirm('Sair sem salvar as alterações?')))dlg.close()};
+ $('fecharOf').onclick=fechar;dlg.oncancel=e=>{e.preventDefault();fechar()};
+ const aviso=$('avOf'),box=$('dadosOf'),msg=s=>{aviso.textContent=s;dlg.scrollTop=0};
+ let row;
+ try{[row]=await api(url+'&select=versao,dados',undefined,'GET');if(!row)throw Error()}catch{return msg('Planejamento indisponível. Verifique o acesso administrativo.')}
+ if(!ok()||!dlg.open)return;
+ const d=row.dados,p=d.params;msg('');
+ const salvar=async dados=>{
+ if(!ok()||gravando)return false;
+ gravando=true;box.inert=true;
+ try{const [r]=await api(url+'&versao=eq.'+row.versao+'&select=versao',{dados,versao:row.versao+1},'PATCH');
+ if(!r){msg('Outra sessão atualizou a planilha. Reabra para conferir os dados.');return false}
+ row.versao=r.versao;sujo=false;return true
+ }catch{msg('Não foi possível confirmar a gravação. Reabra e confira antes de repetir.');return false}
+ finally{gravando=false;box.inert=false}
+ };
+ const num=(n,v,min=0,max=9999999)=>'<input required type="number" step="0.01" min="'+min+'" max="'+max+'" name="'+n+'" value="'+esc(v)+'">';
+ const cent=n=>Math.round(Number(n)*100);
+ box.oninput=()=>sujo=true;
+ if(aba==='planilha'){
+ const labels=['Horas por semana','Horas faturáveis/mês','Valor por hora (R$)','Reserva (%)','Sinal (%)'];
+ box.innerHTML=`<h2>Planilha financeira</h2><button id="modelo" class="alt">Baixar Excel original ↓</button><p>O Excel é uma cópia inicial. As alterações feitas aqui ficam no painel. Para ver os pagamentos registrados, abra Financeiro.</p>
+ <form id="plan"><label>Mês de referência<input type="month" required name="mes" value="${p[5]}-01"></label><div id="metas" class="res"></div>
+ <h3>Parâmetros</h3><div class="cols">${labels.map((l,i)=>'<label>'+l+num('p'+i,i>=3?+(p[i]*100).toFixed(2):p[i],i<3?0.01:0,[168,744,999999,99.99,100][i])+'</label>').join('')}</div>
+ <h3>Custos planejados</h3><p>Sem mês final, parcelas e despesas mensais continuam no planejamento. A previsão não cria pagamentos.</p>
+ <div id="custos"></div><button class="alt" type="button" id="novoCusto">+ Despesa</button>
+ <h3>Referências de preço</h3><div class="cols">${d.precos.map(([n,v],i)=>'<label>'+esc(n)+num('ref'+i,v,0.01)+'</label>').join('')}</div>
+ <button>Salvar planejamento</button></form>`;
+ $('modelo').onclick=async()=>{try{const [r]=await api(url+'&select=modelo',undefined,'GET');if(ok()&&r.modelo)salvarArquivo(new Blob([Uint8Array.from(atob(r.modelo),c=>c.charCodeAt(0))]),'Gestao_Financeira_Ellen_de_Sousa.xlsx');else throw Error()}catch{msg('Excel indisponível. Tente novamente.')}};
+ const f=$('plan'),val=n=>Number(f.elements[n].value);
+ function custo([n,t,v,s,e]){
+ const r=document.createElement('div');r.className='linha';
+ r.innerHTML=`<label>Despesa<input required maxlength="90" value="${esc(n)}"></label><label>Tipo<select>${['Mensal','Parcela','Única'].map(a=>'<option '+(a===t?'selected':'')+'>'+a+'</option>').join('')}</select></label><label>Valor (R$)${num('custo',v)}</label><label>Início<input type="month" required value="${esc(s)}"></label><label>Fim<input type="month" value="${esc(e)}"></label><button type="button" class="alt" aria-label="Retirar despesa">×</button>`;
+ r.querySelector('button').onclick=()=>{r.remove();sujo=true;calc()};$('custos').append(r)
+ }
+ d.custos.forEach(custo);
+ $('novoCusto').onclick=()=>{custo(['','Mensal',0,f.mes.value,'']);sujo=true};
+ function calc(){
+ const mes=f.mes.value,params=labels.map((l,i)=>val('p'+i)/(i>=3?100:1));params.push(Number(mes.slice(0,4)));
+ const custos=[...f.querySelectorAll('.linha')].map(r=>{const [n,t,v,s,e]=r.querySelectorAll('input,select');e.min=s.value;return [n.value.trim(),t.value,+v.value,s.value,e.value]});
+ const total=custos.reduce((a,[n,t,v,s,e])=>a+(s<=mes&&(!e||mes<=e)&&(t!=='Única'||mes===s)?cent(v):0),0)/100;
+ const meta=params[1]*params[2];
+ $('metas').textContent='Meta mensal '+reais(meta)+' · Custos '+reais(total)+' · Após reserva e custos '+reais(meta*(1-params[3])-total)+(params[1]>params[0]*52/12?' · Horas acima da capacidade':'');
+ return {...d,params,custos,precos:d.precos.map(([n],i)=>[n,val('ref'+i)])}
+ }
+ f.oninput=calc;calc();f.onsubmit=async e=>{e.preventDefault();const novo=calc();if(f.reportValidity()&&await salvar(novo))msg('Planejamento salvo.')};return
+ }
+ const agora=new Date(),dia=agora.toLocaleDateString('pt-BR',{timeZone:'America/Fortaleza'});
+ const hoje=dia.split('/').reverse().join('-');
+ box.innerHTML=`<h2>Orçamentos</h2><details><summary>Propostas salvas</summary><div id="histOrc"></div></details>
+ <form id="formQ"><div class="cols"><label>Cliente ou marca<input name="nome" list="nomesQ" maxlength="120" required placeholder="Escolha ou digite"><datalist id="nomesQ">${clientes.map(c=>'<option value="'+esc(c.nome)+'"></option>').join('')}</datalist></label><label>Válido até<input type="date" required min="${hoje}" name="validade"></label></div>
+ <details><summary>Calcular preço por hora</summary><p>Uso interno. A reserva e o valor por hora vêm da planilha.</p><div class="cols"><label>Horas${num('horas',1,0.01)}</label><label>Extras (R$)${num('extras',0)}</label></div><p id="sug"></p><button type="button" class="alt" id="aplicar">Usar no último item</button></details>
+ <h3>Serviços</h3><datalist id="opQ">${d.precos.map(([n])=>'<option value="'+esc(n)+'"></option>').join('')}</datalist><div id="itensQ"></div><button class="alt" type="button" id="addQ">+ Serviço</button>
+ <label>Escopo e entregas<textarea name="escopo" maxlength="2400"></textarea></label><div class="cols"><label>Desconto (R$)${num('desconto',0)}</label><label>Sinal (%)${num('sinal',+(p[4]*100).toFixed(2),0,100)}</label></div>
+ <label>Prazo e condições de pagamento<textarea required name="condicoes" maxlength="1200"></textarea></label><div id="totalQ" class="res"></div><button>Salvar e baixar PDF ↓</button> <button type="button" id="apenas" class="alt">Só baixar PDF</button></form>`;
+ const f=$('formQ'),it=$('itensQ');
+ function hist(){
+ $('histOrc').replaceChildren();
+ if(!d.propostas.length)$('histOrc').textContent='Nenhuma proposta salva.';
+ for(const q of d.propostas){const b=document.createElement('button');b.className='alt';b.textContent=q.dia+' · '+q.nome+' · '+reais(q.total/100)+' ↓';b.onclick=()=>propostaPDF(q);$('histOrc').append(b)}
+ }
+ hist();
+ function inserir(){
+ const r=document.createElement('div');r.className='linha item';
+ r.innerHTML='<label>Descrição<input required list="opQ" maxlength="180"></label><label>Quantidade<input type="number" required min="1" max="999" value="1"></label><label>Unitário (R$)'+num('preco','',0.01)+'</label><button type="button" class="alt" aria-label="Remover serviço">×</button>';
+ const [n,q,v]=r.querySelectorAll('input');n.oninput=()=>{const ref=d.precos.find(a=>a[0]===n.value);if(ref)v.value=ref[1]};
+ r.querySelector('button').onclick=()=>{if(it.children.length>1){r.remove();sujo=true;calcular()}};
+ it.append(r)
+ }
+ inserir();$('addQ').onclick=inserir;
+ const sugerido=()=>cent((f.horas.value*p[2]+Number(f.extras.value))/(1-p[3]));
+ $('aplicar').onclick=()=>{it.lastElementChild.querySelector('[name=preco]').value=sugerido()/100;sujo=true;calcular()};
+ function calcular(){
+ const itens=[...it.children].map(r=>{const [n,q,v]=r.querySelectorAll('input');return [n.value.trim(),+q.value,cent(v.value)]});
+ const desconto=cent(f.desconto.value),total=itens.reduce((a,[n,q,v])=>a+q*v,0)-desconto,sinal=Math.round(total*f.sinal.value/100);
+ $('sug').textContent='Preço sugerido '+reais(sugerido()/100);
+ $('totalQ').textContent='Total '+reais(total/100)+' · Sinal '+reais(sinal/100)+' · Saldo '+reais((total-sinal)/100);
+ return {nome:f.nome.value.trim(),itens,desconto,total,sinal,validade:f.validade.value,escopo:f.escopo.value.trim(),condicoes:f.condicoes.value.trim(),dia}
+ }
+ f.oninput=calcular;calcular();
+ async function gerar(gravar){
+ if(!f.reportValidity()||!ok())return;
+ const q=calcular();q.id=crypto.randomUUID().slice(0,8).toUpperCase();
+ if(q.total<=0||!q.nome||!q.condicoes||q.itens.some(a=>!a[0]))return msg('Confira os campos e o total. O orçamento deve ser positivo.');
+ if(gravar){const propostas=[q,...d.propostas];if(!await salvar({...d,propostas}))return;d.propostas=propostas;hist();msg('Proposta salva. Você pode baixar outra cópia no histórico.')}
+ propostaPDF(q)
+ }
+ f.onsubmit=e=>{e.preventDefault();gerar(true)};$('apenas').onclick=()=>gerar(false)
 }
